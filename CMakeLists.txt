@@ -12,13 +12,13 @@ include(FetchContent)
 fetchcontent_declare(
         freyr
         GIT_REPOSITORY "https://github.com/gilmar-sales/Freyr.git"
-        GIT_TAG "v0.41.0"
+        GIT_TAG "v0.42.0"
 )
 
 fetchcontent_declare(
         freya
         GIT_REPOSITORY "https://github.com/gilmar-sales/Freya.git"
-        GIT_TAG "v0.64.0"
+        GIT_TAG "v0.65.0"
 )
 
 fetchcontent_makeavailable(freyr freya)
