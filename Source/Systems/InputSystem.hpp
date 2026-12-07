@@ -60,7 +60,7 @@ class InputSystem final : public fr::System
 
             if (event.key == fra::KeyCode::F7)
             {
-                CycleTaaQuality();
+                ToggleFxaa();
             }
 
             if (event.key == fra::KeyCode::F8)
@@ -77,7 +77,7 @@ class InputSystem final : public fr::System
 
     void CycleShadowQuality();
     void CycleSsaoQuality();
-    void CycleTaaQuality();
+    void ToggleFxaa();
     void CycleBloomQuality();
 
     bool mMouseGrab        = false;

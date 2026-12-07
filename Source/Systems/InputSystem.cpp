@@ -53,11 +53,11 @@ void InputSystem::CycleSsaoQuality()
     std::println("SSAO quality: {} [F6]", QualityName(static_cast<int>(next)));
 }
 
-void InputSystem::CycleTaaQuality()
+void InputSystem::ToggleFxaa()
 {
-    const auto next = NextQuality(mRenderer->GetTaaQuality());
-    mRenderer->SetTaaQuality(next);
-    std::println("TAA quality: {} [F7]", QualityName(static_cast<int>(next)));
+    const bool enabled = !mRenderer->IsFxaaEnabled();
+    mRenderer->SetFxaaEnabled(enabled);
+    std::println("FXAA: {} [F7]", enabled ? "On" : "Off");
 }
 
 void InputSystem::CycleBloomQuality()
