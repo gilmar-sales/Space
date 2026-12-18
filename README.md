@@ -7,6 +7,12 @@ A game built on the foundations of Norse mythology-inspired C++ libraries.
 
 Space is a game development project that combines powerful architectural patterns and modern C++ frameworks to deliver high-performance, scalable game applications. Built on top of Freya's graphics framework, it utilizes Freyr's multithreaded Entity-Component-System (ECS) architecture for game logic and Skirnir's IoC Container for dependency injection and service management.
 
+## Starting a match
+
+Run Space from the build directory. Choose the green or red team, then drag each slider or use its minus and plus buttons. Each fleet can have 1 to 2,000 ships, including your ship on the selected team. The default is 1,000 per side.
+
+**Dispersão inicial** sets the maximum starting distance from the origin along each axis. Lower values bring ships closer together. **Sincronização vertical** toggles VSync. Select **Iniciar partida** to launch or **Sair** to quit. Press **Esc** during a match to end it and return to the menu with your settings intact.
+
 ## Dependencies
 
 Space relies on the following key dependencies:
@@ -18,6 +24,8 @@ Space relies on the following key dependencies:
 - **[Skirnir](https://github.com/gilmar-sales/Skirnir)** - An IoC Container using C++ Type Loophole for automatic dependency injection. Manages service lifetimes (Transient, Scoped, Singleton) and provides built-in logging capabilities with the fmt library.
 
 ## Compiling (Mac, Linux, Windows)
+The procedural sky in `Shaders/universe.frag` is compiled during the build. Make sure the Vulkan SDK's `glslc` is on your PATH.
+
 1. Install CMake
    Access the [CMake Download](https://cmake.org/download/) page and select you Operational System version.
 3. Clone

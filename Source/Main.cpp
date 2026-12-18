@@ -70,7 +70,7 @@ int main(int argc, char const *argv[]) {
                         });
             })
             .WithExtension<fra::FreyaExtension>([](fra::FreyaExtension &freya) {
-                freya.WithOptions([](fra::FreyaOptionsBuilder &freyaOptions) {
+                freya.WithOptions([](fra::EngineOptionsBuilder &freyaOptions) {
                     freyaOptions.SetTitle("Space")
                             .SetWidth(1920)
                             .SetHeight(1080)

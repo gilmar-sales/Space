@@ -20,7 +20,6 @@ public:
                    const skr::Arc<AssetManager> &assetManager,
                    const skr::Arc<Random> &random) : System(registry), mOctreeSystem(octreeSystem), mAssetManager(assetManager),
                                                 mRandom(random) {
-        mPlayer = mRegistry->CreateQuery()->FindUnique<PlayerComponent>();
         mCollisionListener =
                 mRegistry->AddEventListener<CollisionEvent>([this](const CollisionEvent event) { OnCollision(event); });
     }
@@ -36,7 +35,6 @@ public:
     void ConvertShip(fr::Entity target, Squad newSquad) const;
     void ShatterRock(fr::Entity target, const HealthComponent& targetHealth) const;
 
-    std::optional<fr::Entity>    mPlayer;
     skr::Arc<fr::ListenerHandle> mCollisionListener;
     skr::Arc<OctreeSystem>       mOctreeSystem;
     skr::Arc<AssetManager>       mAssetManager;

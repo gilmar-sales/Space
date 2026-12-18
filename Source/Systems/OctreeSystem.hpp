@@ -13,6 +13,12 @@ class OctreeSystem final : public fr::System
         System(registry), mAllocator(new ArenaAllocator()), mKinematicAllocator(new ArenaAllocator()), mOctree(nullptr),
         mKinematicOctree(nullptr), mEntries()
     {
+    }
+
+    void Rebuild()
+    {
+        mEntries.clear();
+        mKinematicOctree = nullptr;
         BuildOctree();
     }
 

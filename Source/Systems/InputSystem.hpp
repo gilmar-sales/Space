@@ -12,21 +12,17 @@ class InputSystem final : public fr::System
                 const skr::Arc<fra::EventManager>& eventManager) : System(registry), mRenderer(renderer), mWindow(window)
     {
         eventManager->Subscribe<fra::KeyPressedEvent>([this](const fra::KeyPressedEvent& event) {
+            if (!mPlaying)
+                return;
+
             if (event.key == fra::KeyCode::M)
             {
-                mMouseGrab = !mMouseGrab;
-
-                mWindow->SetMouseGrab(mMouseGrab);
+                mWindow->SetMouseGrab(!mWindow->IsMouseGrab());
             }
 
             if (event.key == fra::KeyCode::V)
             {
                 mRenderer->SetVSync(!mRenderer->GetVSync());
-            }
-
-            if (event.key == fra::KeyCode::Escape)
-            {
-                mWindow->Close();
             }
 
             if (event.key == fra::KeyCode::F11)
@@ -80,7 +76,7 @@ class InputSystem final : public fr::System
     void ToggleFxaa();
     void CycleBloomQuality();
 
-    bool mMouseGrab        = false;
+    bool mPlaying        = false;
     bool mProfilingStarted = false;
 
     skr::Arc<fra::Renderer> mRenderer;

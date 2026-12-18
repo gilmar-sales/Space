@@ -43,11 +43,10 @@ RenderSystem::RenderSystem(const skr::Arc<fr::Registry>& registry, const skr::Ar
     System(registry), mRenderer(renderer), mWindow(window), mMaterialPool(materialPool), mMeshPool(meshPool),
     mOctreeSystem(octreeSystem), mThreadPool(taskManager), mEnabled(true)
 {
-    mPlayer = mRegistry->CreateQuery()->FindUnique<PlayerComponent>();
     mRenderables.reserve(30'000);
 
     eventManager->Subscribe<fra::KeyPressedEvent>([this](const fra::KeyPressedEvent& event) {
-        if (event.key != fra::KeyCode::F2)
+        if (!mPlayer || event.key != fra::KeyCode::F2)
             return;
 
         mEnabled = !mEnabled;

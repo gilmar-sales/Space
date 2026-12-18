@@ -12,12 +12,12 @@
 #include "Components/SquadComponent.hpp"
 #include "Components/TransformComponent.hpp"
 
-constexpr auto SPAWN_RANGE = 1000.0f;
-
-constexpr auto SQUAD_SIZE = 1000;
-
 SpawnSystem::SpawnSystem(const skr::Arc<fr::Registry>& registry, const skr::Arc<AssetManager>& assetManager,
                          const skr::Arc<Random>& random) : System(registry), mAssetManager(assetManager), mRandom(random)
+{
+}
+
+void SpawnSystem::Spawn(const MatchSettings& settings)
 {
     mRegistry->CreateArchetypeBuilder()
         .WithComponent(HealthComponent { .hitPoints = 1000, .maxHitPoints = 1000 })
@@ -107,13 +107,19 @@ SpawnSystem::SpawnSystem(const skr::Arc<fr::Registry>& registry, const skr::Arc<
         .WithEntities(10'000)
         .Build();
 
+    const float range = static_cast<float>(settings.spawnRange);
+    const auto shipModel = [this](Squad team) {
+        if (team == Squad::Ally)
+            return ModelComponent { &mAssetManager->GetPlayerShipModel(), mAssetManager->GetPlayerShipMaterial() };
+        return ModelComponent { &mAssetManager->GetEnemyShipModel(), mAssetManager->GetEnemyShipMaterial() };
+    };
+
     mRegistry->CreateArchetypeBuilder()
         .WithComponent(PlayerComponent {})
-        .WithComponent(SquadComponent { .squad = Squad::Ally })
+        .WithComponent(SquadComponent { .squad = settings.playerTeam })
         .WithComponent(HealthComponent { .hitPoints = 1000, .maxHitPoints = 1000 })
-        .WithComponent(ModelComponent { .meshes   = &mAssetManager->GetPlayerShipModel(),
-                                        .material = mAssetManager->GetPlayerShipMaterial() })
-        .WithComponent(TransformComponent { .position = mRandom->Position(-SPAWN_RANGE, SPAWN_RANGE),
+        .WithComponent(shipModel(settings.playerTeam))
+        .WithComponent(TransformComponent { .position = mRandom->Position(-range, range),
                                             .rotation = glm::vec3(0.0, 0, 0),
                                             .scale    = glm::vec3(3) })
         .WithComponent(SphereColliderComponent { .radius = 3, .offset = glm::vec3(0) })
@@ -124,41 +130,28 @@ SpawnSystem::SpawnSystem(const skr::Arc<fr::Registry>& registry, const skr::Arc<
         .WithEntities(1)
         .Build();
 
-    mRegistry->CreateArchetypeBuilder()
-        .WithComponent(SquadComponent { .squad = Squad::Enemy })
-        .WithComponent(AIControlledComponent { .behaviour = Behaviour::Patrol })
-        .WithComponent(HealthComponent { .hitPoints = 1000, .maxHitPoints = 1000 })
-        .WithComponent(ModelComponent { .meshes   = &mAssetManager->GetEnemyShipModel(),
-                                        .material = mAssetManager->GetEnemyShipMaterial() })
-        .WithComponent(
-            TransformComponent { .position = glm::vec3(0), .rotation = glm::vec3(0.0, 0, 0), .scale = glm::vec3(3) })
-        .WithComponent(SphereColliderComponent { .radius = 3, .offset = glm::vec3(0) })
-        .WithComponent(RigidBodyComponent { .mass = 110.0f })
-        .WithComponent(SpaceShipControlComponent { .throttle = 1.0f })
-        .WithComponent(
-            LaserGunComponent { .fireRate = 0.05f, .fireTime = 0, .energyCost = 5, .energySpent = 0, .maxEnergy = 80 })
-        .WithEntities(SQUAD_SIZE)
-        .ForEach<TransformComponent>([this](auto, TransformComponent& transform) {
-            transform.position = mRandom->Position(-SPAWN_RANGE, SPAWN_RANGE);
-        })
-        .Build();
+    for (const auto team : { Squad::Enemy, Squad::Ally })
+    {
+        const int count = settings.AiCount(team);
+        if (count == 0)
+            continue;
 
-    mRegistry->CreateArchetypeBuilder()
-        .WithComponent(SquadComponent { .squad = Squad::Ally })
-        .WithComponent(AIControlledComponent { .behaviour = Behaviour::Patrol })
-        .WithComponent(HealthComponent { .hitPoints = 1000, .maxHitPoints = 1000 })
-        .WithComponent(ModelComponent { .meshes   = &mAssetManager->GetPlayerShipModel(),
-                                        .material = mAssetManager->GetPlayerShipMaterial() })
-        .WithComponent(
-            TransformComponent { .position = glm::vec3(0), .rotation = glm::vec3(0.0, 0, 0), .scale = glm::vec3(3) })
-        .WithComponent(SphereColliderComponent { .radius = 3, .offset = glm::vec3(0) })
-        .WithComponent(RigidBodyComponent { .mass = 110.0f })
-        .WithComponent(SpaceShipControlComponent { .throttle = 1.0f })
-        .WithComponent(
-            LaserGunComponent { .fireRate = 0.05f, .fireTime = 0, .energyCost = 5, .energySpent = 0, .maxEnergy = 80 })
-        .WithEntities(SQUAD_SIZE - 1)
-        .ForEach<TransformComponent>([this](auto, TransformComponent& transform) {
-            transform.position = mRandom->Position(-SPAWN_RANGE, SPAWN_RANGE);
-        })
-        .Build();
+        mRegistry->CreateArchetypeBuilder()
+            .WithComponent(SquadComponent { .squad = team })
+            .WithComponent(AIControlledComponent { .behaviour = Behaviour::Patrol })
+            .WithComponent(HealthComponent { .hitPoints = 1000, .maxHitPoints = 1000 })
+            .WithComponent(shipModel(team))
+            .WithComponent(
+                TransformComponent { .position = glm::vec3(0), .rotation = glm::vec3(0.0, 0, 0), .scale = glm::vec3(3) })
+            .WithComponent(SphereColliderComponent { .radius = 3, .offset = glm::vec3(0) })
+            .WithComponent(RigidBodyComponent { .mass = 110.0f })
+            .WithComponent(SpaceShipControlComponent { .throttle = 1.0f })
+            .WithComponent(
+                LaserGunComponent { .fireRate = 0.05f, .fireTime = 0, .energyCost = 5, .energySpent = 0, .maxEnergy = 80 })
+            .WithEntities(count)
+            .ForEach<TransformComponent>([this, range](auto, TransformComponent& transform) {
+                transform.position = mRandom->Position(-range, range);
+            })
+            .Build();
+    }
 }

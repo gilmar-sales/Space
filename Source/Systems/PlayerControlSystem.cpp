@@ -12,18 +12,11 @@ constexpr float GAMEPAD_ROTATION_SCALE = 0.5f;
 PlayerControlSystem::PlayerControlSystem(const skr::Arc<fr::Registry>& registry, const skr::Arc<fra::EventManager>& eventManger) :
     System(registry)
 {
-    const auto playerOpt = mRegistry->CreateQuery()->FindUnique<PlayerComponent>();
-
-    if (!playerOpt.has_value())
-        return;
-
-    auto player = playerOpt.value();
-
-    eventManger->Subscribe<fra::MouseButtonPressedEvent>([this, player](fra::MouseButtonPressedEvent& event) {
+    eventManger->Subscribe<fra::MouseButtonPressedEvent>([this](fra::MouseButtonPressedEvent& event) {
         switch (event.button)
         {
             case fra::MouseButton::Left: {
-                mRegistry->TryGetComponents<LaserGunComponent>(player, [](LaserGunComponent& laserGun) {
+                WithPlayer<LaserGunComponent>([](LaserGunComponent& laserGun) {
                     laserGun.triggered = true;
                 });
                 break;
@@ -33,11 +26,11 @@ PlayerControlSystem::PlayerControlSystem(const skr::Arc<fr::Registry>& registry,
         };
     });
 
-    eventManger->Subscribe<fra::MouseButtonReleasedEvent>([this, player](fra::MouseButtonReleasedEvent& event) {
+    eventManger->Subscribe<fra::MouseButtonReleasedEvent>([this](fra::MouseButtonReleasedEvent& event) {
         switch (event.button)
         {
             case fra::MouseButton::Left: {
-                mRegistry->TryGetComponents<LaserGunComponent>(player, [](LaserGunComponent& laserGun) {
+                WithPlayer<LaserGunComponent>([](LaserGunComponent& laserGun) {
                     laserGun.triggered = false;
                 });
                 break;
@@ -47,8 +40,8 @@ PlayerControlSystem::PlayerControlSystem(const skr::Arc<fr::Registry>& registry,
         };
     });
 
-    eventManger->Subscribe<fra::KeyPressedEvent>([this, player](const fra::KeyPressedEvent& keyPressedEvent) {
-        mRegistry->TryGetComponents<SpaceShipControlComponent>(player, [&](SpaceShipControlComponent& spaceShipControl) {
+    eventManger->Subscribe<fra::KeyPressedEvent>([this](const fra::KeyPressedEvent& keyPressedEvent) {
+        WithPlayer<SpaceShipControlComponent>([&](SpaceShipControlComponent& spaceShipControl) {
             switch (keyPressedEvent.key)
             {
                 case fra::KeyCode::W:
@@ -69,8 +62,8 @@ PlayerControlSystem::PlayerControlSystem(const skr::Arc<fr::Registry>& registry,
         });
     });
 
-    eventManger->Subscribe<fra::KeyReleasedEvent>([this, player](const fra::KeyReleasedEvent& keyReleasedEvent) {
-        mRegistry->TryGetComponents<SpaceShipControlComponent>(player, [&](SpaceShipControlComponent& spaceShipControl) {
+    eventManger->Subscribe<fra::KeyReleasedEvent>([this](const fra::KeyReleasedEvent& keyReleasedEvent) {
+        WithPlayer<SpaceShipControlComponent>([&](SpaceShipControlComponent& spaceShipControl) {
             switch (keyReleasedEvent.key)
             {
                 case fra::KeyCode::W:
@@ -90,50 +83,47 @@ PlayerControlSystem::PlayerControlSystem(const skr::Arc<fr::Registry>& registry,
     });
 
     eventManger->Subscribe<fra::GamepadButtonPressedEvent>(
-        [this, player](const fra::GamepadButtonPressedEvent& gamepadButtonPressedEvent) {
-            mRegistry->TryGetComponents<SpaceShipControlComponent>(
-                player, [&](SpaceShipControlComponent& spaceShipControl) {
-                    switch (gamepadButtonPressedEvent.button)
-                    {
-                        case fra::GamepadButton::GamepadButtonSouth:
-                            spaceShipControl.boostFactor = BoostFactor;
-                            break;
-                        case fra::GamepadButton::GamepadButtonLeftShoulder:
-                            mRegistry->TryGetComponents<LaserGunComponent>(player, [](LaserGunComponent& laserGun) {
-                                laserGun.triggered = true;
-                            });
-                            break;
-                        default: {
-                            break;
-                        }
+        [this](const fra::GamepadButtonPressedEvent& gamepadButtonPressedEvent) {
+            WithPlayer<SpaceShipControlComponent>([&](SpaceShipControlComponent& spaceShipControl) {
+                switch (gamepadButtonPressedEvent.button)
+                {
+                    case fra::GamepadButton::GamepadButtonSouth:
+                        spaceShipControl.boostFactor = BoostFactor;
+                        break;
+                    case fra::GamepadButton::GamepadButtonLeftShoulder:
+                        WithPlayer<LaserGunComponent>([](LaserGunComponent& laserGun) {
+                            laserGun.triggered = true;
+                        });
+                        break;
+                    default: {
+                        break;
                     }
-                });
+                }
+            });
         });
 
     eventManger->Subscribe<fra::GamepadButtonReleasedEvent>(
-        [this, player](const fra::GamepadButtonReleasedEvent& gamepadButtonReleasedEvent) {
-            mRegistry->TryGetComponents<SpaceShipControlComponent>(
-                player, [&](SpaceShipControlComponent& spaceShipControl) {
-                    switch (gamepadButtonReleasedEvent.button)
-                    {
-                        case fra::GamepadButton::GamepadButtonSouth:
-                            spaceShipControl.boostFactor = 1.0f;
-                            break;
-                        case fra::GamepadButton::GamepadButtonLeftShoulder:
-                            mRegistry->TryGetComponents<LaserGunComponent>(player, [](LaserGunComponent& laserGun) {
-                                laserGun.triggered = false;
-                            });
-                            break;
-                        default: {
-                            break;
-                        }
+        [this](const fra::GamepadButtonReleasedEvent& gamepadButtonReleasedEvent) {
+            WithPlayer<SpaceShipControlComponent>([&](SpaceShipControlComponent& spaceShipControl) {
+                switch (gamepadButtonReleasedEvent.button)
+                {
+                    case fra::GamepadButton::GamepadButtonSouth:
+                        spaceShipControl.boostFactor = 1.0f;
+                        break;
+                    case fra::GamepadButton::GamepadButtonLeftShoulder:
+                        WithPlayer<LaserGunComponent>([](LaserGunComponent& laserGun) {
+                            laserGun.triggered = false;
+                        });
+                        break;
+                    default: {
+                        break;
                     }
-                });
+                }
+            });
         });
 
-    eventManger->Subscribe<fra::GamepadAxisMotionEvent>([this,
-                                                         player](const fra::GamepadAxisMotionEvent& keyPressedEvent) {
-        mRegistry->TryGetComponents<SpaceShipControlComponent>(player, [&](SpaceShipControlComponent& spaceShipControl) {
+    eventManger->Subscribe<fra::GamepadAxisMotionEvent>([this](const fra::GamepadAxisMotionEvent& keyPressedEvent) {
+        WithPlayer<SpaceShipControlComponent>([&](SpaceShipControlComponent& spaceShipControl) {
             switch (keyPressedEvent.axis)
             {
                 case fra::GamepadAxis::GamepadAxisRightTrigger:
@@ -157,8 +147,8 @@ PlayerControlSystem::PlayerControlSystem(const skr::Arc<fr::Registry>& registry,
         });
     });
 
-    eventManger->Subscribe<fra::MouseMoveEvent>([this, player](const fra::MouseMoveEvent& mouseMoveEvent) {
-        mRegistry->TryGetComponents<SpaceShipControlComponent>(player, [&](SpaceShipControlComponent& spaceShipControl) {
+    eventManger->Subscribe<fra::MouseMoveEvent>([this](const fra::MouseMoveEvent& mouseMoveEvent) {
+        WithPlayer<SpaceShipControlComponent>([&](SpaceShipControlComponent& spaceShipControl) {
             // Accumulate degrees; SpaceShipSystem consumes them once per sim step
             // as an angular impulse so net turn matches mouse travel across dt.
             spaceShipControl.yawImpulse +=

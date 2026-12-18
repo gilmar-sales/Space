@@ -12,15 +12,17 @@ include(FetchContent)
 fetchcontent_declare(
         freyr
         GIT_REPOSITORY "https://github.com/gilmar-sales/Freyr.git"
-        GIT_TAG "v0.42.0"
+        GIT_TAG "v0.45.0"
 )
 
 fetchcontent_declare(
         freya
         GIT_REPOSITORY "https://github.com/gilmar-sales/Freya.git"
-        GIT_TAG "v0.70.0"
+        GIT_TAG "v0.75.0"
 )
 
+# Freyr creates Skirnir and simdjson before shared Freya can enable PIC.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 fetchcontent_makeavailable(freyr freya)
 
 list(APPEND CMAKE_MODULE_PATH "${freya_SOURCE_DIR}/cmake")
@@ -54,4 +56,22 @@ endif (WIN32)
 
 file(COPY Resources DESTINATION ${CMAKE_BINARY_DIR})
 
-add_dependencies(Space Shaders)
+# Bundle the UI font and its license from the pinned Freya distribution.
+set(SPACE_FONTS "${freya_SOURCE_DIR}/Examples/Common/Resources/Fonts")
+file(COPY "${SPACE_FONTS}/NotoSans-Regular.ttf" "${SPACE_FONTS}/OFL.txt"
+     DESTINATION "${CMAKE_BINARY_DIR}/Resources/Fonts")
+
+find_program(GLSLC glslc REQUIRED)
+set(SPACE_SKY "${CMAKE_BINARY_DIR}/Resources/Shaders/universe.frag.spv")
+add_custom_command(
+    OUTPUT "${SPACE_SKY}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/Resources/Shaders"
+    COMMAND "${GLSLC}" --target-env=vulkan1.3 -O
+            "-I${freya_SOURCE_DIR}/Shaders" "-I${freya_SOURCE_DIR}/Shaders/Include"
+            -MD -MF "${SPACE_SKY}.d" -o "${SPACE_SKY}" "${CMAKE_CURRENT_SOURCE_DIR}/Shaders/universe.frag"
+    DEPENDS Shaders/universe.frag
+    DEPFILE "${SPACE_SKY}.d"
+    VERBATIM
+)
+add_custom_target(SpaceSky DEPENDS "${SPACE_SKY}")
+add_dependencies(Space Shaders SpaceSky)
