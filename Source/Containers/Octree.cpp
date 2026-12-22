@@ -2,277 +2,217 @@
 
 #include <Freya/Asset/SceneInstanceUpload.hpp>
 
-#include <Freya/Math/Math.hpp>
+#include <algorithm>
+#include <array>
+#include <atomic>
 
-void Octree::Remove(fr::Entity entity) {
-    for (auto i = 0; i < mElements.size(); i++) {
-        if (auto element = mElements.get(i); element.has_value() && element->entity == entity)
-            mElements.remove(i);
+void Octree::Clear()
+{
+    mItems.clear();
+    mNodes.clear();
+    mIndexByEntity.clear();
+    mVisible.clear();
+}
+
+void Octree::Add(const Particle& particle)
+{
+    mItems.push_back(particle);
+}
+
+void Octree::Build()
+{
+    mNodes.clear();
+    mIndexByEntity.clear();
+    mVisible.assign(mItems.size(), 1);
+
+    if (mItems.empty())
+        return;
+
+    mNodes.push_back(Node { .count = static_cast<std::uint32_t>(mItems.size()) });
+    BuildNode(0, 0);
+
+    // Items are only reordered while building, so indices are stable from here on.
+    for (std::uint32_t i = 0; i < mItems.size(); ++i)
+    {
+        const auto entity = static_cast<std::size_t>(mItems[i].entity);
+
+        if (entity >= mIndexByEntity.size())
+            mIndexByEntity.resize(entity + 1, 0);
+
+        mIndexByEntity[entity] = i + 1;
     }
 }
 
-Octree::Octree(const fra::Vec3 position, const float halfRange, ArenaAllocator *allocator,
-               Octree *root) : mRoot(root), mAllocator(allocator), mPosition(position), mHalfRange(halfRange) {
-    if (mRoot == nullptr)
-        mRoot = this;
+void Octree::BuildNode(const std::uint32_t nodeIndex, const std::uint32_t depth)
+{
+    const auto first = mItems.begin() + mNodes[nodeIndex].first;
+    const auto last  = first + mNodes[nodeIndex].count;
 
-    mNearTopLeft = nullptr;
-}
+    auto min       = first->transform.position - fra::Vec3(first->sphereCollider.radius);
+    auto max       = first->transform.position + fra::Vec3(first->sphereCollider.radius);
+    auto centerMin = first->transform.position;
+    auto centerMax = first->transform.position;
 
-bool Octree::Contains(const Particle &particle) const {
-    return (particle.transform.position.x >= mPosition.x - mHalfRange &&
-            particle.transform.position.x <= mPosition.x + mHalfRange &&
-            particle.transform.position.y >= mPosition.y - mHalfRange &&
-            particle.transform.position.y <= mPosition.y + mHalfRange &&
-            particle.transform.position.z >= mPosition.z - mHalfRange &&
-            particle.transform.position.z <= mPosition.z + mHalfRange);
-}
+    for (auto it = first + 1; it != last; ++it)
+    {
+        const auto radius = fra::Vec3(it->sphereCollider.radius);
 
-Octree *Octree::Insert(const Particle &particle) {
-    if (!Contains(particle)) {
-        return nullptr;
+        min       = Min(min, it->transform.position - radius);
+        max       = Max(max, it->transform.position + radius);
+        centerMin = Min(centerMin, it->transform.position);
+        centerMax = Max(centerMax, it->transform.position);
     }
 
-    while (true) {
-        if (State current_state = mState.load(std::memory_order_acquire); current_state == State::Leaf) {
-            if (mElements.push(particle)) {
-                return this;
+    mNodes[nodeIndex].min = min;
+    mNodes[nodeIndex].max = max;
+
+    if (mNodes[nodeIndex].count <= LeafCapacity || depth >= MaxDepth)
+        return;
+
+    const auto center = (centerMin + centerMax) * 0.5f;
+
+    // Split the range into octants: by x, then each half by y, then each quarter by z.
+    std::array<decltype(mItems)::iterator, 9> bounds;
+    bounds[0] = first;
+    bounds[8] = last;
+    bounds[4] = std::partition(first, last, [&](const Particle& p) { return p.transform.position.x < center.x; });
+
+    for (const auto i : { 0, 4 })
+        bounds[i + 2] = std::partition(bounds[i], bounds[i + 4],
+                                       [&](const Particle& p) { return p.transform.position.y < center.y; });
+
+    for (const auto i : { 0, 2, 4, 6 })
+        bounds[i + 1] = std::partition(bounds[i], bounds[i + 2],
+                                       [&](const Particle& p) { return p.transform.position.z < center.z; });
+
+    const auto firstChild = static_cast<std::uint32_t>(mNodes.size());
+
+    for (auto octant = 0; octant < 8; ++octant)
+    {
+        if (bounds[octant] == bounds[octant + 1])
+            continue;
+
+        mNodes.push_back(Node { .first = static_cast<std::uint32_t>(bounds[octant] - mItems.begin()),
+                                .count = static_cast<std::uint32_t>(bounds[octant + 1] - bounds[octant]) });
+    }
+
+    const auto childCount = static_cast<std::uint32_t>(mNodes.size()) - firstChild;
+
+    // Every particle landed in the same octant: splitting cannot separate them.
+    if (childCount == 1)
+    {
+        mNodes.pop_back();
+        return;
+    }
+
+    mNodes[nodeIndex].firstChild = firstChild;
+    mNodes[nodeIndex].childCount = childCount;
+
+    for (std::uint32_t child = 0; child < childCount; ++child)
+        BuildNode(firstChild + child, depth + 1);
+}
+
+bool Octree::IsVisible(const std::uint32_t item) const
+{
+    return std::atomic_ref(mVisible[item]).load(std::memory_order_relaxed) != 0;
+}
+
+void Octree::Remove(const fr::Entity entity)
+{
+    const auto id = static_cast<std::size_t>(entity);
+
+    if (id >= mIndexByEntity.size() || mIndexByEntity[id] == 0)
+        return;
+
+    std::atomic_ref(mVisible[mIndexByEntity[id] - 1]).store(0, std::memory_order_relaxed);
+}
+
+void Octree::CopyTo(std::vector<Particle>& out) const
+{
+    for (std::uint32_t i = 0; i < mItems.size(); ++i)
+    {
+        if (IsVisible(i))
+            out.push_back(mItems[i]);
+    }
+}
+
+template <typename TOverlaps, typename TAccepts>
+void Octree::Traverse(TOverlaps&& overlaps, TAccepts&& accepts, std::vector<Particle>& found) const
+{
+    if (mNodes.empty())
+        return;
+
+    std::array<std::uint32_t, StackSize> stack;
+    std::uint32_t                        size = 0;
+    stack[size++]                             = 0;
+
+    while (size > 0)
+    {
+        const auto& node = mNodes[stack[--size]];
+
+        if (!overlaps(node))
+            continue;
+
+        if (node.childCount == 0)
+        {
+            for (auto i = node.first; i < node.first + node.count; ++i)
+            {
+                if (accepts(mItems[i]) && IsVisible(i))
+                    found.push_back(mItems[i]);
             }
-
-            TrySubdivide();
-        } else if (current_state == State::Branch) {
-            auto ptr = mNearTopLeft->Insert(particle);
-
-            if (ptr)
-                return ptr;
-
-            ptr = mNearTopRight->Insert(particle);
-
-            if (ptr)
-                return ptr;
-
-            ptr = mNearBotLeft->Insert(particle);
-
-            if (ptr)
-                return ptr;
-
-            ptr = mNearBotRight->Insert(particle);
-
-            if (ptr)
-                return ptr;
-
-            ptr = mFarTopLeft->Insert(particle);
-
-            if (ptr)
-                return ptr;
-
-            ptr = mFarTopRight->Insert(particle);
-
-            if (ptr)
-                return ptr;
-
-            ptr = mFarBotLeft->Insert(particle);
-
-            if (ptr)
-                return ptr;
-
-            ptr = mFarBotRight->Insert(particle);
-
-            if (ptr)
-                return ptr;
-
-            return nullptr;
-        }
-    }
-}
-
-void Octree::TrySubdivide() {
-    State expected = State::Leaf;
-
-    if (!mState.compare_exchange_strong(expected, State::Subdividing, std::memory_order_acquire)) {
-        return;
-    }
-
-    float halfRange = mHalfRange / 2;
-
-    fra::Vec3 nearTopLeftPos = {mPosition.x - halfRange, mPosition.y - halfRange, mPosition.z - halfRange};
-    fra::Vec3 nearTopRightPos = {mPosition.x + halfRange, mPosition.y - halfRange, mPosition.z - halfRange};
-    fra::Vec3 nearBotLeftPos = {mPosition.x - halfRange, mPosition.y + halfRange, mPosition.z - halfRange};
-    fra::Vec3 nearBotRightPos = {mPosition.x + halfRange, mPosition.y + halfRange, mPosition.z - halfRange};
-
-    mNearTopLeft = mAllocator->construct<Octree>(nearTopLeftPos, halfRange, mAllocator, mRoot);
-    mNearTopRight = mAllocator->construct<Octree>(nearTopRightPos, halfRange, mAllocator, mRoot);
-    mNearBotLeft = mAllocator->construct<Octree>(nearBotLeftPos, halfRange, mAllocator, mRoot);
-    mNearBotRight = mAllocator->construct<Octree>(nearBotRightPos, halfRange, mAllocator, mRoot);
-
-    fra::Vec3 farTopLeftPos = {mPosition.x - halfRange, mPosition.y - halfRange, mPosition.z + halfRange};
-    fra::Vec3 farTopRightPos = {mPosition.x + halfRange, mPosition.y - halfRange, mPosition.z + halfRange};
-    fra::Vec3 farBotLeftPos = {mPosition.x - halfRange, mPosition.y + halfRange, mPosition.z + halfRange};
-    fra::Vec3 farBotRightPos = {mPosition.x + halfRange, mPosition.y + halfRange, mPosition.z + halfRange};
-
-    mFarTopLeft = mAllocator->construct<Octree>(farTopLeftPos, halfRange, mAllocator, mRoot);
-    mFarTopRight = mAllocator->construct<Octree>(farTopRightPos, halfRange, mAllocator, mRoot);
-    mFarBotLeft = mAllocator->construct<Octree>(farBotLeftPos, halfRange, mAllocator, mRoot);
-    mFarBotRight = mAllocator->construct<Octree>(farBotRightPos, halfRange, mAllocator, mRoot);
-
-    mState.store(State::Branch, std::memory_order_release);
-}
-
-void Octree::Query(Particle &particle, std::vector<Particle> &found) {
-    if (!Intersect(particle)) {
-        return;
-    }
-
-    for (auto i = 0; i < mElements.size(); i++) {
-        auto other = mElements.get(i);
-
-        if (!other.has_value() || particle.entity == other->entity)
             continue;
-
-        if (particle.Intersect(*other)) {
-            found.push_back(*other);
         }
-    }
 
-    if (mState.load() == State::Branch) {
-        mNearTopLeft->Query(particle, found);
-        mNearTopRight->Query(particle, found);
-        mNearBotLeft->Query(particle, found);
-        mNearBotRight->Query(particle, found);
-        mFarTopLeft->Query(particle, found);
-        mFarTopRight->Query(particle, found);
-        mFarBotLeft->Query(particle, found);
-        mFarBotRight->Query(particle, found);
+        for (std::uint32_t child = 0; child < node.childCount; ++child)
+            stack[size++] = node.firstChild + child;
     }
 }
 
-bool Octree::Intersect(const Particle &particle) const {
-    return (particle.transform.position.x >= mPosition.x - (mHalfRange + particle.sphereCollider.radius) &&
-            particle.transform.position.x <= mPosition.x + (mHalfRange + particle.sphereCollider.radius) &&
-            particle.transform.position.y >= mPosition.y - (mHalfRange + particle.sphereCollider.radius) &&
-            particle.transform.position.y <= mPosition.y + (mHalfRange + particle.sphereCollider.radius) &&
-            particle.transform.position.z >= mPosition.z - (mHalfRange + particle.sphereCollider.radius) &&
-            particle.transform.position.z <= mPosition.z + (mHalfRange + particle.sphereCollider.radius));
+void Octree::Query(const Particle& particle, std::vector<Particle>& found) const
+{
+    const auto& position = particle.transform.position;
+    const auto  radiusSq = particle.sphereCollider.radius * particle.sphereCollider.radius;
+
+    Traverse(
+        [&](const Node& node) {
+            const auto offset = position - Max(node.min, Min(position, node.max));
+            return fra::Dot(offset, offset) <= radiusSq;
+        },
+        [&](const Particle& other) { return other.entity != particle.entity && particle.Intersect(other); }, found);
 }
 
-bool Octree::IsInsideFrustum(const Frustum &frustum) const {
-    const auto halfSize = fra::Vec3(mHalfRange);
+void Octree::Query(const Frustum& frustum, std::vector<Particle>& found) const
+{
+    Traverse(
+        [&](const Node& node) {
+            for (const auto& [normal, distance] : frustum.planes)
+            {
+                // Corner of the box furthest along the plane normal.
+                const auto corner = fra::Vec3(normal.x > 0 ? node.max.x : node.min.x,
+                                              normal.y > 0 ? node.max.y : node.min.y,
+                                              normal.z > 0 ? node.max.z : node.min.z);
 
-    for (const auto &[normal, distance]: frustum.planes) {
-        auto p = fra::Vec3(normal.x > 0 ? mPosition.x + halfSize.x : mPosition.x - halfSize.x,
-                           normal.y > 0 ? mPosition.y + halfSize.y : mPosition.y - halfSize.y,
-                           normal.z > 0 ? mPosition.z + halfSize.z : mPosition.z - halfSize.z);
-
-        if (fra::Dot(normal, p) + distance < 0) {
-            return false;
-        }
-    };
-
-    return true;
+                if (fra::Dot(normal, corner) + distance < 0)
+                    return false;
+            }
+            return true;
+        },
+        [&](const Particle& other) {
+            return frustum.SphereIntersect(other.transform.position, other.sphereCollider.radius);
+        },
+        found);
 }
 
-void Octree::Query(const Frustum &frustum, std::vector<Particle> &found) {
-    if (!frustum.SphereIntersect(mPosition, mHalfRange * 1.735f))
-        return;
+void Octree::PushInstanceData(std::vector<fra::Mat4>& instanceData) const
+{
+    for (const auto& node : mNodes)
+    {
+        auto modelMatrix = fra::Mat4(1);
 
-    for (auto i = 0; i < mElements.size(); i++) {
-        auto other = mElements.get(i);
-        if (other.has_value() && frustum.SphereIntersect(other->transform.position, other->sphereCollider.radius)) {
-            found.emplace_back(*other);
-        }
-    }
+        modelMatrix = fra::Translate(modelMatrix, (node.min + node.max) * 0.5f);
+        modelMatrix = fra::Scale(modelMatrix, (node.max - node.min) * 0.5f);
 
-    if (mState.load() == State::Branch) {
-        mNearTopLeft->Query(frustum, found);
-        mNearTopRight->Query(frustum, found);
-        mNearBotLeft->Query(frustum, found);
-        mNearBotRight->Query(frustum, found);
-        mFarTopLeft->Query(frustum, found);
-        mFarTopRight->Query(frustum, found);
-        mFarBotLeft->Query(frustum, found);
-        mFarBotRight->Query(frustum, found);
-    }
-}
-
-std::optional<Particle> Octree::FindFirst(Particle &particle,
-                                          const std::function<bool(const Particle &)> &predicate) const {
-    if (!Intersect(particle)) {
-        return std::nullopt;
-    }
-
-    for (auto i = 0; i < mElements.size(); i++) {
-        auto other = mElements.get(i);
-
-        if (!other.has_value() || particle.entity == other->entity)
-            continue;
-
-        if (particle.Intersect(*other) && predicate(*other)) {
-            return std::make_optional(*other);
-        }
-    }
-
-    if (mState.load() == State::Branch) {
-        auto found = mNearTopLeft->FindFirst(particle, (predicate));
-
-        if (found.has_value())
-            return found;
-
-        found = mNearTopRight->FindFirst(particle, (predicate));
-
-        if (found.has_value())
-            return found;
-
-        found = mNearBotLeft->FindFirst(particle, (predicate));
-
-        if (found.has_value())
-            return found;
-
-        found = mNearBotRight->FindFirst(particle, (predicate));
-
-        if (found.has_value())
-            return found;
-
-        found = mFarTopLeft->FindFirst(particle, (predicate));
-
-        if (found.has_value())
-            return found;
-
-        found = mFarTopRight->FindFirst(particle, (predicate));
-
-        if (found.has_value())
-            return found;
-
-        found = mFarBotLeft->FindFirst(particle, (predicate));
-
-        if (found.has_value())
-            return found;
-
-        found = mFarBotRight->FindFirst(particle, std::forward<decltype(predicate)>(predicate));
-
-        if (found.has_value())
-            return found;
-    }
-
-    return std::nullopt;
-}
-
-void Octree::PushInstanceData(std::vector<fra::Mat4> &instanceData) const {
-    auto modelMatrix = fra::Mat4(1);
-
-    modelMatrix = fra::Translate(modelMatrix, mPosition);
-    modelMatrix = fra::Scale(modelMatrix, fra::Vec3(mHalfRange));
-
-    instanceData.push_back(modelMatrix);
-
-    if (mNearTopLeft != nullptr) {
-        mNearTopLeft->PushInstanceData(instanceData);
-        mNearTopRight->PushInstanceData(instanceData);
-        mNearBotLeft->PushInstanceData(instanceData);
-        mNearBotRight->PushInstanceData(instanceData);
-        mFarTopLeft->PushInstanceData(instanceData);
-        mFarTopRight->PushInstanceData(instanceData);
-        mFarBotLeft->PushInstanceData(instanceData);
-        mFarBotRight->PushInstanceData(instanceData);
+        instanceData.push_back(modelMatrix);
     }
 }
 

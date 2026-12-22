@@ -1,95 +1,53 @@
 #pragma once
 
+#include <mutex>
+
 #include <Freyr/Freyr.hpp>
 
 #include "Components/RigidBodyComponent.hpp"
 
 #include <Containers/Octree.hpp>
 
+/**
+ * Spatial index of the match.
+ *
+ * The trees are only written on the main thread (PreUpdate and Rebuild), while no worker is running. The parallel
+ * phases query them, queue new kinematic bodies and hide destroyed ones.
+ */
 class OctreeSystem final : public fr::System
 {
   public:
-    explicit OctreeSystem(const skr::Arc<fr::Registry>& registry) :
-        System(registry), mAllocator(new ArenaAllocator()), mKinematicAllocator(new ArenaAllocator()), mOctree(nullptr),
-        mKinematicOctree(nullptr), mEntries()
-    {
-    }
-
-    void Rebuild()
-    {
-        mEntries.clear();
-        mKinematicOctree = nullptr;
-        BuildOctree();
-    }
+    explicit OctreeSystem(const skr::Arc<fr::Registry>& registry) : System(registry) {}
 
     ~OctreeSystem() override = default;
 
+    /// Reindexes every body from scratch. Main thread only.
+    void Rebuild();
+
     void PreUpdate(float deltaTime) override;
 
-    void Query(Particle& particle, std::vector<Particle>& found) const;
+    void Query(const Particle& particle, std::vector<Particle>& found) const;
 
-    void QueryKinematic(Particle& particle, std::vector<Particle>& found) const;
+    void QueryKinematic(const Particle& particle, std::vector<Particle>& found) const;
 
-    void Query(const Frustum& frustum, std::vector<Particle>& found) const
-    {
-        if (mKinematicOctree != nullptr)
-            mKinematicOctree->Query(frustum, found);
+    void Query(const Frustum& frustum, std::vector<Particle>& found) const;
 
-        if (mOctree != nullptr)
-            mOctree->Query(frustum, found);
-    }
+    /// Thread-safe. The body joins the kinematic index on the next PreUpdate.
+    void InsertKinematic(const Particle& particle);
 
-    std::optional<Particle> FindFirst(Particle& particle, std::function<bool(const Particle&)> predicate) const
-    {
-        if (mOctree != nullptr)
-            return mOctree->FindFirst(particle, std::forward<decltype(predicate)>(predicate));
-
-        return std::nullopt;
-    }
-
-    void Insert(const Particle& particle)
-    {
-        if (mOctree != nullptr)
-            mOctree->Insert(particle);
-    }
-
-    void InsertKinematic(const Particle& particle)
-    {
-        if (mKinematicOctree != nullptr)
-        {
-            const Entry entry = { .entity = particle.entity, .node = mKinematicOctree->Insert(particle) };
-            mEntries.insert(entry);
-        }
-    }
-
-    void Remove(fr::Entity entity)
-    {
-        if (!mEntries.contains(entity))
-            return;
-
-        const auto entry = mEntries[entity];
-
-        entry.node->Remove(entity);
-
-        mEntries.remove(entry);
-    }
+    /// Thread-safe. Hides a kinematic body immediately.
+    void Remove(fr::Entity entity);
 
   private:
-    void BuildOctree();
+    void BuildDynamicOctree();
 
-    struct Entry
-    {
-        fr::Entity entity;
-        Octree*    node;
+    void MergeSettled();
 
-        operator size_t() const { return entity; }
-    };
+    Octree mStaticOctree;  // kinematic bodies present at Rebuild
+    Octree mSettledOctree; // bodies that became kinematic afterwards, cheap to rebuild
+    Octree mDynamicOctree; // moving bodies, rebuilt every step
 
-    fr::SparseSet<Entry> mEntries;
-
-    ArenaAllocator* mKinematicAllocator;
-    Octree*         mKinematicOctree;
-
-    ArenaAllocator* mAllocator;
-    Octree*         mOctree;
+    std::mutex              mPendingMutex;
+    std::vector<Particle>   mPendingInserts;
+    std::vector<fr::Entity> mPendingRemovals;
 };

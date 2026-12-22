@@ -48,7 +48,7 @@ Frustum::Frustum(const fra::Mat4& viewProjMatrix)
     }
 }
 
-bool Frustum::SphereIntersect(fra::Vec3& position, float radius) const
+bool Frustum::SphereIntersect(const fra::Vec3& position, float radius) const
 {
     for (int i = 0; i < 6; i++)
     {

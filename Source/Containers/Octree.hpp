@@ -1,87 +1,89 @@
 #pragma once
 
-#include <Freya/Math/Math.hpp>
+#include <cstdint>
+#include <vector>
 
 #include <Freya/Freya.hpp>
+#include <Freya/Math/Math.hpp>
 #include <Freyr/Freyr.hpp>
 
 #include "Components/SphereColliderComponent.hpp"
 #include "Components/TransformComponent.hpp"
 
-#include "ArenaAllocator.hpp"
 #include "Frustum.hpp"
-#include "LockFreeArray.hpp"
 
-struct Particle {
-    fr::Entity entity;
-    TransformComponent transform;
+struct Particle
+{
+    fr::Entity              entity;
+    TransformComponent      transform;
     SphereColliderComponent sphereCollider;
 
-    [[nodiscard]] bool Intersect(const Particle &other) const {
-        return fra::Distance(transform.position, other.transform.position) <=
-               sphereCollider.radius + other.sphereCollider.radius;
+    [[nodiscard]] bool Intersect(const Particle& other) const
+    {
+        const auto offset = transform.position - other.transform.position;
+        const auto reach  = sphereCollider.radius + other.sphereCollider.radius;
+
+        return fra::Dot(offset, offset) <= reach * reach;
     }
 };
 
-class Octree {
-    enum class State : uint32_t {
-        Leaf,
-        Subdividing,
-        Branch
-    };
+/**
+ * Octree built in one pass from a batch of particles.
+ *
+ * Each node is bounded by the union of the spheres it holds, so large objects are never missed, there is no fixed
+ * world size and no particle can fall outside the tree.
+ *
+ * Threading: Clear/Add/Build require exclusive access. After Build the tree is immutable, so any number of threads
+ * may call Query, including while others call Remove.
+ */
+class Octree
+{
+  public:
+    void Clear();
 
-public:
-    Octree(fra::Vec3 position,
-           float halfRange,
-           ArenaAllocator *allocator = new ArenaAllocator(),
-           Octree *root = nullptr);
+    void Add(const Particle& particle);
 
-    ~Octree() {
-    }
+    void Build();
 
-    bool Contains(const Particle &particle) const;
-
-    Octree *Insert(const Particle &particle);
-
+    /// Hides the entity from queries. It is dropped from storage on the next Clear.
     void Remove(fr::Entity entity);
 
-    void TrySubdivide();
+    /// Appends the particles that are still visible.
+    void CopyTo(std::vector<Particle>& out) const;
 
-    void Query(Particle &particle, std::vector<Particle> &found);
+    void Query(const Particle& particle, std::vector<Particle>& found) const;
 
-    void Query(const Frustum &frustum, std::vector<Particle> &found);
+    void Query(const Frustum& frustum, std::vector<Particle>& found) const;
 
-    std::optional<Particle> FindFirst(Particle &particle, const std::function<bool(const Particle &)> &predicate) const;
+    void Draw(const skr::Arc<fra::Renderer>& renderer, const std::vector<fra::MeshHandle>& meshIds) const;
 
-    bool Intersect(const Particle &particle) const;
+    void PushInstanceData(std::vector<fra::Mat4>& instanceData) const;
 
-    bool IsInsideFrustum(const Frustum &frustum) const;
+  private:
+    static constexpr std::uint32_t LeafCapacity = 8;
+    static constexpr std::uint32_t MaxDepth     = 24; // bounds recursion when many particles share a position
+    static constexpr std::uint32_t StackSize    = MaxDepth * 7 + 1;
 
-    void Draw(const skr::Arc<fra::Renderer> &renderer,
-              const std::vector<fra::MeshHandle> &meshIds) const;
+    struct Node
+    {
+        fra::Vec3     min;
+        fra::Vec3     max;
+        std::uint32_t first      = 0; // range in mItems
+        std::uint32_t count      = 0;
+        std::uint32_t firstChild = 0; // children are contiguous in mNodes
+        std::uint32_t childCount = 0;
+    };
 
-    void PushInstanceData(std::vector<fra::Mat4> &instanceData) const;
+    void BuildNode(std::uint32_t nodeIndex, std::uint32_t depth);
 
-private:
-    friend struct Particle;
+    bool IsVisible(std::uint32_t item) const;
 
-    Octree *mRoot;
-    ArenaAllocator *mAllocator;
+    template <typename TOverlaps, typename TAccepts>
+    void Traverse(TOverlaps&& overlaps, TAccepts&& accepts, std::vector<Particle>& found) const;
 
-    fra::Vec3 mPosition;
-    size_t mCapacity;
-    float mHalfRange;
+    std::vector<Particle> mItems;
+    std::vector<Node>     mNodes;
 
-    LockFreeArray<Particle, 6> mElements;
-    std::atomic<State> mState;
-
-    Octree *mNearTopLeft;
-    Octree *mNearTopRight;
-    Octree *mNearBotLeft;
-    Octree *mNearBotRight;
-
-    Octree *mFarTopLeft;
-    Octree *mFarTopRight;
-    Octree *mFarBotLeft;
-    Octree *mFarBotRight;
+    std::vector<std::uint32_t>        mIndexByEntity; // item index + 1, 0 when absent
+    mutable std::vector<std::uint8_t> mVisible;       // accessed through std::atomic_ref
 };

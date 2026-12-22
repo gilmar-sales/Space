@@ -33,8 +33,7 @@ cmake_policy(SET CMP0002 NEW)
 
 file(GLOB_RECURSE SPACE_SRC Source/**.cpp Source/**.hpp)
 
-add_executable(Space ${SPACE_SRC}
-        Source/Containers/ArenaAllocator.hpp)
+add_executable(Space ${SPACE_SRC})
 
 target_compile_features(Space PUBLIC cxx_std_26)
 

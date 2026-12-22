@@ -1,60 +1,104 @@
 #include "OctreeSystem.hpp"
 
+#include <unordered_set>
+
+void OctreeSystem::Rebuild()
+{
+    // Make the entities created by the spawner visible to the queries below.
+    mRegistry->ExecuteTasks();
+
+    mPendingInserts.clear();
+    mPendingRemovals.clear();
+    mStaticOctree.Clear();
+    mSettledOctree.Clear();
+    mSettledOctree.Build();
+
+    mRegistry->CreateMutation()->Each([this](fr::Entity entity, TransformComponent& transform,
+                                             SphereColliderComponent& sphereCollider, RigidBodyComponent& rigidBody) {
+        if (rigidBody.isKinematic)
+            mStaticOctree.Add({ .entity = entity, .transform = transform, .sphereCollider = sphereCollider });
+    });
+    mStaticOctree.Build();
+
+    BuildDynamicOctree();
+}
+
 void OctreeSystem::PreUpdate(float deltaTime)
 {
-    BuildOctree();
+    MergeSettled();
+    BuildDynamicOctree();
 }
 
-void OctreeSystem::BuildOctree()
+void OctreeSystem::BuildDynamicOctree()
 {
-    if (mKinematicOctree == nullptr)
+    mDynamicOctree.Clear();
+
+    mRegistry->CreateMutation()->Each([this](fr::Entity entity, TransformComponent& transform,
+                                             SphereColliderComponent& sphereCollider, RigidBodyComponent& rigidBody) {
+        if (!rigidBody.isKinematic)
+            mDynamicOctree.Add({ .entity = entity, .transform = transform, .sphereCollider = sphereCollider });
+    });
+
+    mDynamicOctree.Build();
+}
+
+void OctreeSystem::MergeSettled()
+{
+    if (!mPendingInserts.empty())
     {
-        mKinematicAllocator->reset();
-        mKinematicOctree = mKinematicAllocator->construct<Octree>(fra::Vec3(0), 200'000.0f, mKinematicAllocator);
+        const auto removed = std::unordered_set<fr::Entity>(mPendingRemovals.begin(), mPendingRemovals.end());
 
-        mRegistry->CreateMutation()->EachAsync(
-            [this](fr::Entity               entity,
-                   TransformComponent&      transform,
-                   SphereColliderComponent& sphereCollider,
-                   RigidBodyComponent&      rigidBody) {
-                if (!rigidBody.isKinematic)
-                    return;
+        std::vector<Particle> settled;
+        mSettledOctree.CopyTo(settled);
 
-                Entry entry = {
-                    .entity = entity,
-                    .node   = mKinematicOctree->Insert(
-                        Particle { .entity = entity, .transform = transform, .sphereCollider = sphereCollider })
-                };
-                mEntries.insert(entry);
-            });
+        mSettledOctree.Clear();
+
+        for (const auto& particle : settled)
+            mSettledOctree.Add(particle);
+
+        for (const auto& particle : mPendingInserts)
+        {
+            if (!removed.contains(particle.entity))
+                mSettledOctree.Add(particle);
+        }
+
+        mSettledOctree.Build();
+        mPendingInserts.clear();
     }
 
-    mAllocator->reset();
-    mOctree = mAllocator->construct<Octree>(fra::Vec3(0), 200'000.0f, mAllocator);
-
-    mRegistry->CreateMutation()->EachAsync(
-        [this](fr::Entity               entity,
-               TransformComponent&      transform,
-               SphereColliderComponent& sphereCollider,
-               RigidBodyComponent&      rigidBody) {
-            if (rigidBody.isKinematic)
-                return;
-
-            mOctree->Insert(Particle { .entity = entity, .transform = transform, .sphereCollider = sphereCollider });
-        });
+    mPendingRemovals.clear();
 }
 
-void OctreeSystem::Query(Particle& particle, std::vector<Particle>& found) const
+void OctreeSystem::Query(const Particle& particle, std::vector<Particle>& found) const
 {
-    if (mKinematicOctree != nullptr)
-        mKinematicOctree->Query(particle, found);
-
-    if (mOctree != nullptr)
-        mOctree->Query(particle, found);
+    QueryKinematic(particle, found);
+    mDynamicOctree.Query(particle, found);
 }
 
-void OctreeSystem::QueryKinematic(Particle& particle, std::vector<Particle>& found) const
+void OctreeSystem::QueryKinematic(const Particle& particle, std::vector<Particle>& found) const
 {
-    if (mKinematicOctree != nullptr)
-        mKinematicOctree->Query(particle, found);
+    mStaticOctree.Query(particle, found);
+    mSettledOctree.Query(particle, found);
+}
+
+void OctreeSystem::Query(const Frustum& frustum, std::vector<Particle>& found) const
+{
+    mStaticOctree.Query(frustum, found);
+    mSettledOctree.Query(frustum, found);
+    mDynamicOctree.Query(frustum, found);
+}
+
+void OctreeSystem::InsertKinematic(const Particle& particle)
+{
+    const auto lock = std::scoped_lock(mPendingMutex);
+    mPendingInserts.push_back(particle);
+}
+
+void OctreeSystem::Remove(const fr::Entity entity)
+{
+    mStaticOctree.Remove(entity);
+    mSettledOctree.Remove(entity);
+
+    const auto lock = std::scoped_lock(mPendingMutex);
+    mPendingRemovals.push_back(entity);
 }

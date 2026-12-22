@@ -14,6 +14,6 @@ struct Frustum
 
     Frustum(const fra::Mat4& viewProjMatrix);
 
-    bool SphereIntersect(fra::Vec3& position, float radius) const;
+    bool SphereIntersect(const fra::Vec3& position, float radius) const;
     bool PointInFrustum(const fra::Vec3& point) const;
 };
