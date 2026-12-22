@@ -217,7 +217,8 @@ void LaserGunSystem::Shoot(fr::Entity owner, fra::MaterialHandle material, fra::
         BulletComponent { .owner = owner },
         TransformComponent { .position = position, .rotation = rotation, .scale = fra::Vec3(1.0) },
         SphereColliderComponent { .radius = 1.0f },
-        ModelComponent { .meshes = &mAssetManager->GetBulletModel(), .material = material },
+        // Bullets are too small and short-lived to be worth a shadow.
+        ModelComponent { .meshes = &mAssetManager->GetBulletModel(), .material = material, .castShadows = false },
         DecayComponent { .timeToLive = 1.0f },
         RigidBodyComponent {
             .mass     = 0.0001f,

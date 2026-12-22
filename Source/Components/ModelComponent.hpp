@@ -8,4 +8,5 @@ struct ModelComponent
 {
     std::vector<fra::MeshHandle>* meshes;
     fra::MaterialHandle           material;
+    bool                          castShadows = true;
 };

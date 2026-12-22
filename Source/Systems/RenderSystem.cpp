@@ -146,7 +146,8 @@ void RenderSystem::SubmitScene()
                             .mesh      = mesh,
                             .material  = model.material,
                             .entityId  = static_cast<std::uint32_t>(renderable.entity),
-                            .flags     = fra::SceneInstanceFlags::CastShadows,
+                            .flags     = model.castShadows ? fra::SceneInstanceFlags::CastShadows
+                                                           : fra::SceneInstanceFlags {},
                         });
                     }
                 });
