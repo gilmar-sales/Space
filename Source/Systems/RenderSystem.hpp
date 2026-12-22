@@ -3,9 +3,12 @@
 #include <Freya/Freya.hpp>
 #include <Freyr/Freyr.hpp>
 
+#include <ShipImpostors.hpp>
 #include <Systems/OctreeSystem.hpp>
 
 #include <vector>
+
+struct ModelComponent;
 
 class RenderSystem final : public fr::System
 {
@@ -21,6 +24,7 @@ class RenderSystem final : public fr::System
     void BeginFrame();
     void SubmitScene();
     void SubmitHealthBars();
+    bool SubmitImpostor(const ModelComponent& model, const TransformComponent& transform);
     void DrawPerformance();
     void EndFrame();
 
@@ -40,4 +44,9 @@ class RenderSystem final : public fr::System
     skr::Arc<OctreeSystem>      mOctreeSystem;
     skr::Arc<fr::ThreadPool>    mThreadPool;
     bool                        mEnabled;
+    const ShipImpostors*        mImpostors {}; // owned by SpaceApp
+    float                       mImpostorPixels { 16.f }; // 0 = off
+    fra::Vec3                   mCameraPosition { 0.f };
+    fra::Vec3                   mCameraRight { 1.f, 0.f, 0.f };
+    fra::Vec3                   mCameraUp { 0.f, 1.f, 0.f };
 };

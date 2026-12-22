@@ -1,6 +1,7 @@
 #pragma once
 
 #include "MatchSettings.hpp"
+#include "ShipImpostors.hpp"
 
 #include <Freya/Freya.hpp>
 #include <Freyr/Freyr.hpp>
@@ -27,6 +28,7 @@ class SpaceApp final : public fra::AbstractApplication
     MatchSettings mSettings;
     fra::FontAtlas mFont;
     fra::PerformanceWindow mPerformance;
+    ShipImpostors          mImpostors;
     float mMenuYaw = 0.f;
     bool mPlaying = false;
     bool mReturnRequested = false;

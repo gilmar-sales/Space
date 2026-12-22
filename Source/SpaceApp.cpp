@@ -1,5 +1,6 @@
 #include "SpaceApp.hpp"
 
+#include "AssetManager.hpp"
 #include "Components/PlayerComponent.hpp"
 #include "Systems/CollisionSystem.hpp"
 #include "Systems/InputSystem.hpp"
@@ -34,6 +35,7 @@ void SpaceApp::StartMatch()
     auto render = sp->GetService<RenderSystem>();
     render->mPlayer = player;
     render->mPerformance = &mPerformance;
+    render->mImpostors = &mImpostors;
     render->mEnabled = true;
     sp->GetService<InputSystem>()->mPlaying = true;
     sp->GetService<PlayerControlSystem>()->SetPlayer(player);
@@ -95,6 +97,11 @@ void SpaceApp::StartUp()
     auto key    = fra::MakeDirectionalLight(fra::Vec3(-0.35f, -1.0f, -0.25f),
                                             fra::Vec3(1.0f, 0.97f, 0.92f), 2.5f);
     lights->AddLight(key);
+
+    const auto sp     = GetMainServiceProvider();
+    const auto assets = sp->GetService<AssetManager>();
+    mImpostors.Bake(sp, *mRenderer, assets->GetPlayerShipModel(), assets->GetPlayerShipMaterial());
+    mImpostors.Bake(sp, *mRenderer, assets->GetEnemyShipModel(), assets->GetEnemyShipMaterial());
 }
 
 void SpaceApp::Update()
