@@ -1,7 +1,6 @@
 #pragma once
 
-#define GLM_ENABLE_EXPERIMENTAL
-#include <glm/glm.hpp>
+#include <Freya/Math/Math.hpp>
 
 #include <Freya/Freya.hpp>
 #include <Freyr/Freyr.hpp>
@@ -19,7 +18,7 @@ struct Particle {
     SphereColliderComponent sphereCollider;
 
     [[nodiscard]] bool Intersect(const Particle &other) const {
-        return glm::distance(transform.position, other.transform.position) <=
+        return fra::Distance(transform.position, other.transform.position) <=
                sphereCollider.radius + other.sphereCollider.radius;
     }
 };
@@ -32,7 +31,7 @@ class Octree {
     };
 
 public:
-    Octree(glm::vec3 position,
+    Octree(fra::Vec3 position,
            float halfRange,
            ArenaAllocator *allocator = new ArenaAllocator(),
            Octree *root = nullptr);
@@ -61,7 +60,7 @@ public:
     void Draw(const skr::Arc<fra::Renderer> &renderer,
               const std::vector<fra::MeshHandle> &meshIds) const;
 
-    void PushInstanceData(std::vector<glm::mat4> &instanceData) const;
+    void PushInstanceData(std::vector<fra::Mat4> &instanceData) const;
 
 private:
     friend struct Particle;
@@ -69,7 +68,7 @@ private:
     Octree *mRoot;
     ArenaAllocator *mAllocator;
 
-    glm::vec3 mPosition;
+    fra::Vec3 mPosition;
     size_t mCapacity;
     float mHalfRange;
 

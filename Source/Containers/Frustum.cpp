@@ -1,6 +1,6 @@
 #include "Frustum.hpp"
 
-Frustum::Frustum(const glm::mat4& viewProjMatrix)
+Frustum::Frustum(const fra::Mat4& viewProjMatrix)
 {
 
     // Left plane
@@ -42,18 +42,18 @@ Frustum::Frustum(const glm::mat4& viewProjMatrix)
     // Normalize the planes
     for (int i = 0; i < 6; i++)
     {
-        float length = glm::length(planes[i].normal);
+        float length = fra::Length(planes[i].normal);
         planes[i].normal /= length;
         planes[i].distance /= length;
     }
 }
 
-bool Frustum::SphereIntersect(glm::vec3& position, float radius) const
+bool Frustum::SphereIntersect(fra::Vec3& position, float radius) const
 {
     for (int i = 0; i < 6; i++)
     {
         float distance =
-            glm::dot(planes[i].normal, position) + planes[i].distance;
+            fra::Dot(planes[i].normal, position) + planes[i].distance;
 
         if (distance < -radius)
         {
@@ -63,11 +63,11 @@ bool Frustum::SphereIntersect(glm::vec3& position, float radius) const
     return true;
 }
 
-bool Frustum::PointInFrustum(const glm::vec3& point) const
+bool Frustum::PointInFrustum(const fra::Vec3& point) const
 {
     for (int i = 0; i < 6; i++)
     {
-        if (glm::dot(planes[i].normal, point) + planes[i].distance < 0)
+        if (fra::Dot(planes[i].normal, point) + planes[i].distance < 0)
         {
             return false;
         }

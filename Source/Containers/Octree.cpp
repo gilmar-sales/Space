@@ -2,7 +2,7 @@
 
 #include <Freya/Asset/SceneInstanceUpload.hpp>
 
-#include <glm/ext/matrix_transform.hpp>
+#include <Freya/Math/Math.hpp>
 
 void Octree::Remove(fr::Entity entity) {
     for (auto i = 0; i < mElements.size(); i++) {
@@ -11,7 +11,7 @@ void Octree::Remove(fr::Entity entity) {
     }
 }
 
-Octree::Octree(const glm::vec3 position, const float halfRange, ArenaAllocator *allocator,
+Octree::Octree(const fra::Vec3 position, const float halfRange, ArenaAllocator *allocator,
                Octree *root) : mRoot(root), mAllocator(allocator), mPosition(position), mHalfRange(halfRange) {
     if (mRoot == nullptr)
         mRoot = this;
@@ -95,20 +95,20 @@ void Octree::TrySubdivide() {
 
     float halfRange = mHalfRange / 2;
 
-    glm::vec3 nearTopLeftPos = {mPosition.x - halfRange, mPosition.y - halfRange, mPosition.z - halfRange};
-    glm::vec3 nearTopRightPos = {mPosition.x + halfRange, mPosition.y - halfRange, mPosition.z - halfRange};
-    glm::vec3 nearBotLeftPos = {mPosition.x - halfRange, mPosition.y + halfRange, mPosition.z - halfRange};
-    glm::vec3 nearBotRightPos = {mPosition.x + halfRange, mPosition.y + halfRange, mPosition.z - halfRange};
+    fra::Vec3 nearTopLeftPos = {mPosition.x - halfRange, mPosition.y - halfRange, mPosition.z - halfRange};
+    fra::Vec3 nearTopRightPos = {mPosition.x + halfRange, mPosition.y - halfRange, mPosition.z - halfRange};
+    fra::Vec3 nearBotLeftPos = {mPosition.x - halfRange, mPosition.y + halfRange, mPosition.z - halfRange};
+    fra::Vec3 nearBotRightPos = {mPosition.x + halfRange, mPosition.y + halfRange, mPosition.z - halfRange};
 
     mNearTopLeft = mAllocator->construct<Octree>(nearTopLeftPos, halfRange, mAllocator, mRoot);
     mNearTopRight = mAllocator->construct<Octree>(nearTopRightPos, halfRange, mAllocator, mRoot);
     mNearBotLeft = mAllocator->construct<Octree>(nearBotLeftPos, halfRange, mAllocator, mRoot);
     mNearBotRight = mAllocator->construct<Octree>(nearBotRightPos, halfRange, mAllocator, mRoot);
 
-    glm::vec3 farTopLeftPos = {mPosition.x - halfRange, mPosition.y - halfRange, mPosition.z + halfRange};
-    glm::vec3 farTopRightPos = {mPosition.x + halfRange, mPosition.y - halfRange, mPosition.z + halfRange};
-    glm::vec3 farBotLeftPos = {mPosition.x - halfRange, mPosition.y + halfRange, mPosition.z + halfRange};
-    glm::vec3 farBotRightPos = {mPosition.x + halfRange, mPosition.y + halfRange, mPosition.z + halfRange};
+    fra::Vec3 farTopLeftPos = {mPosition.x - halfRange, mPosition.y - halfRange, mPosition.z + halfRange};
+    fra::Vec3 farTopRightPos = {mPosition.x + halfRange, mPosition.y - halfRange, mPosition.z + halfRange};
+    fra::Vec3 farBotLeftPos = {mPosition.x - halfRange, mPosition.y + halfRange, mPosition.z + halfRange};
+    fra::Vec3 farBotRightPos = {mPosition.x + halfRange, mPosition.y + halfRange, mPosition.z + halfRange};
 
     mFarTopLeft = mAllocator->construct<Octree>(farTopLeftPos, halfRange, mAllocator, mRoot);
     mFarTopRight = mAllocator->construct<Octree>(farTopRightPos, halfRange, mAllocator, mRoot);
@@ -156,14 +156,14 @@ bool Octree::Intersect(const Particle &particle) const {
 }
 
 bool Octree::IsInsideFrustum(const Frustum &frustum) const {
-    const auto halfSize = glm::vec3(mHalfRange);
+    const auto halfSize = fra::Vec3(mHalfRange);
 
     for (const auto &[normal, distance]: frustum.planes) {
-        auto p = glm::vec3(normal.x > 0 ? mPosition.x + halfSize.x : mPosition.x - halfSize.x,
+        auto p = fra::Vec3(normal.x > 0 ? mPosition.x + halfSize.x : mPosition.x - halfSize.x,
                            normal.y > 0 ? mPosition.y + halfSize.y : mPosition.y - halfSize.y,
                            normal.z > 0 ? mPosition.z + halfSize.z : mPosition.z - halfSize.z);
 
-        if (glm::dot(normal, p) + distance < 0) {
+        if (fra::Dot(normal, p) + distance < 0) {
             return false;
         }
     };
@@ -256,11 +256,11 @@ std::optional<Particle> Octree::FindFirst(Particle &particle,
     return std::nullopt;
 }
 
-void Octree::PushInstanceData(std::vector<glm::mat4> &instanceData) const {
-    auto modelMatrix = glm::mat4(1);
+void Octree::PushInstanceData(std::vector<fra::Mat4> &instanceData) const {
+    auto modelMatrix = fra::Mat4(1);
 
-    modelMatrix = glm::translate(modelMatrix, mPosition);
-    modelMatrix = glm::scale(modelMatrix, glm::vec3(mHalfRange));
+    modelMatrix = fra::Translate(modelMatrix, mPosition);
+    modelMatrix = fra::Scale(modelMatrix, fra::Vec3(mHalfRange));
 
     instanceData.push_back(modelMatrix);
 
@@ -278,7 +278,7 @@ void Octree::PushInstanceData(std::vector<glm::mat4> &instanceData) const {
 
 void Octree::Draw(const skr::Arc<fra::Renderer> &renderer,
                   const std::vector<fra::MeshHandle> &meshIds) const {
-    auto instanceData = std::vector<glm::mat4>();
+    auto instanceData = std::vector<fra::Mat4>();
     PushInstanceData(instanceData);
 
     if (instanceData.empty() || meshIds.empty())

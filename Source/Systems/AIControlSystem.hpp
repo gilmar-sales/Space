@@ -38,20 +38,20 @@ class AIControlSystem final : public fr::System
                                                                   const TransformComponent& transform) const;
 
     [[nodiscard]] int CountPursuers(fr::Entity target, const SquadComponent& squad, fr::Entity self,
-                                    const glm::vec3& targetPosition) const;
+                                    const fra::Vec3& targetPosition) const;
 
-    [[nodiscard]] glm::vec3 ComputeSeparation(fr::Entity entity, const SquadComponent& squad,
+    [[nodiscard]] fra::Vec3 ComputeSeparation(fr::Entity entity, const SquadComponent& squad,
                                               const TransformComponent& transform) const;
 
-    [[nodiscard]] glm::vec3 ComputeObstacleAvoidance(fr::Entity entity, const TransformComponent& transform) const;
+    [[nodiscard]] fra::Vec3 ComputeObstacleAvoidance(fr::Entity entity, const TransformComponent& transform) const;
 
-    [[nodiscard]] glm::vec3 ComputeCombatAim(fr::Entity entity, AIControlledComponent& ai,
+    [[nodiscard]] fra::Vec3 ComputeCombatAim(fr::Entity entity, AIControlledComponent& ai,
                                              const TransformComponent& transform,
-                                             const TransformComponent& targetTransform, const glm::vec3& toTarget,
+                                             const TransformComponent& targetTransform, const fra::Vec3& toTarget,
                                              float distance, float shootRange, float deltaTime) const;
 
     static void ApplySteering(SpaceShipControlComponent& spaceShipControl, const TransformComponent& transform,
-                              const glm::vec3& desiredDirection, const glm::vec3& faceDirection);
+                              const fra::Vec3& desiredDirection, const fra::Vec3& faceDirection);
 
     static void UpdateBoost(AIControlledComponent& aiControlled, SpaceShipControlComponent& spaceShipControl,
                             float alignment, float distance, float deltaTime);

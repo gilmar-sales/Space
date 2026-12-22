@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Freya/Math/Math.hpp>
 #include <random>
 
 class Random
@@ -20,11 +21,11 @@ class Random
         return int_dis(e1);
     }
 
-    glm::vec3 Position(float min, float max) { return glm::vec3 { Float(min, max), Float(min, max), Float(min, max) }; }
+    fra::Vec3 Position(float min, float max) { return fra::Vec3 { Float(min, max), Float(min, max), Float(min, max) }; }
 
-    glm::vec3 PositionFrom(glm::vec3 origin, float min, float max)
+    fra::Vec3 PositionFrom(fra::Vec3 origin, float min, float max)
     {
-        return origin + glm::vec3 { Float(min, max), Float(min, max), Float(min, max) };
+        return origin + fra::Vec3 { Float(min, max), Float(min, max), Float(min, max) };
     }
 
   private:

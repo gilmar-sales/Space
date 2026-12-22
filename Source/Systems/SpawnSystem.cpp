@@ -30,10 +30,9 @@ void SpawnSystem::Spawn(const MatchSettings& settings)
             [this](TransformComponent& transform, SphereColliderComponent& sphereCollider,
                    RigidBodyComponent& rigidBody) {
                 transform = { .position = mRandom->Position(-100'000, 100'000),
-                              .rotation = glm::vec3(0.0),
-                              .scale    = glm::vec3(mRandom->Float(50, 100)) };
+                              .scale    = fra::Vec3(mRandom->Float(50, 100)) };
 
-                sphereCollider = { .radius = transform.scale.x, .offset = glm::vec3(0) };
+                sphereCollider = { .radius = transform.scale.x, .offset = fra::Vec3(0) };
 
                 rigidBody = { .isKinematic = true, .mass = transform.scale.x * 5000.0f };
             })
@@ -44,18 +43,16 @@ void SpawnSystem::Spawn(const MatchSettings& settings)
         .WithComponent(HealthComponent { .hitPoints = 1000, .maxHitPoints = 1000 })
         .WithComponent(ModelComponent { .meshes   = &mAssetManager->GetJupiterModel(),
                                         .material = mAssetManager->GetJupiterMaterial() })
-        .WithComponent(
-            TransformComponent { .position = glm::vec3(0), .rotation = glm::vec3(0.0), .scale = glm::vec3(200) })
-        .WithComponent(SphereColliderComponent { .radius = 10, .offset = glm::vec3(0) })
+        .WithComponent(TransformComponent { .scale = fra::Vec3(200) })
+        .WithComponent(SphereColliderComponent { .radius = 10, .offset = fra::Vec3(0) })
         .WithComponent(RigidBodyComponent {})
         .ForEach<TransformComponent, SphereColliderComponent, RigidBodyComponent>(
             [this](TransformComponent& transform, SphereColliderComponent& sphereCollider,
                    RigidBodyComponent& rigidBody) {
                 transform = { .position = mRandom->Position(-100'000, 100'000),
-                              .rotation = glm::vec3(0.0),
-                              .scale    = glm::vec3(mRandom->Float(200.0f, 1000.0f)) };
+                              .scale    = fra::Vec3(mRandom->Float(200.0f, 1000.0f)) };
 
-                sphereCollider = { .radius = transform.scale.x, .offset = glm::vec3(0) };
+                sphereCollider = { .radius = transform.scale.x, .offset = fra::Vec3(0) };
 
                 rigidBody = { .isKinematic = true, .mass = transform.scale.x * 5000.0f };
             })
@@ -66,18 +63,16 @@ void SpawnSystem::Spawn(const MatchSettings& settings)
         .WithComponent(HealthComponent { .hitPoints = 1000, .maxHitPoints = 1000 })
         .WithComponent(
             ModelComponent { .meshes = &mAssetManager->GetRock1Model(), .material = mAssetManager->GetRock1Material() })
-        .WithComponent(
-            TransformComponent { .position = glm::vec3(0), .rotation = glm::vec3(0.0), .scale = glm::vec3(1) })
-        .WithComponent(SphereColliderComponent { .radius = 10, .offset = glm::vec3(0) })
+        .WithComponent(TransformComponent {})
+        .WithComponent(SphereColliderComponent { .radius = 10, .offset = fra::Vec3(0) })
         .WithComponent(RigidBodyComponent {})
         .ForEach<TransformComponent, SphereColliderComponent, RigidBodyComponent>(
             [this](TransformComponent& transform, SphereColliderComponent& sphereCollider,
                    RigidBodyComponent& rigidBody) {
                 transform = { .position = mRandom->Position(-100'000, 100'000),
-                              .rotation = glm::vec3(0.0),
-                              .scale    = glm::vec3(mRandom->Float(1.0f, 100.0f)) };
+                              .scale    = fra::Vec3(mRandom->Float(1.0f, 100.0f)) };
 
-                sphereCollider = { .radius = transform.scale.x, .offset = glm::vec3(0) };
+                sphereCollider = { .radius = transform.scale.x, .offset = fra::Vec3(0) };
 
                 rigidBody = { .isKinematic = true, .mass = transform.scale.x * 5000.0f };
             })
@@ -88,19 +83,16 @@ void SpawnSystem::Spawn(const MatchSettings& settings)
         .WithComponent(HealthComponent { .hitPoints = 1000, .maxHitPoints = 1000 })
         .WithComponent(
             ModelComponent { .meshes = &mAssetManager->GetRock2Model(), .material = mAssetManager->GetRock2Material() })
-        .WithComponent(TransformComponent { .position = glm::vec3(0),
-                                            .rotation = glm::vec3(0.0),
-                                            .scale    = glm::vec3(mRandom->Float(1.0f, 100.0f)) })
-        .WithComponent(SphereColliderComponent { .radius = 10, .offset = glm::vec3(0) })
+        .WithComponent(TransformComponent { .scale = fra::Vec3(mRandom->Float(1.0f, 100.0f)) })
+        .WithComponent(SphereColliderComponent { .radius = 10, .offset = fra::Vec3(0) })
         .WithComponent(RigidBodyComponent {})
         .ForEach<TransformComponent, SphereColliderComponent, RigidBodyComponent>(
             [this](TransformComponent& transform, SphereColliderComponent& sphereCollider,
                    RigidBodyComponent& rigidBody) {
                 transform = { .position = mRandom->Position(-100'000, 100'000),
-                              .rotation = glm::vec3(0.0),
-                              .scale    = glm::vec3(mRandom->Float(1.0f, 100.0f)) };
+                              .scale    = fra::Vec3(mRandom->Float(1.0f, 100.0f)) };
 
-                sphereCollider = { .radius = transform.scale.x, .offset = glm::vec3(0) };
+                sphereCollider = { .radius = transform.scale.x, .offset = fra::Vec3(0) };
 
                 rigidBody = { .isKinematic = true, .mass = transform.scale.x * 5000.0f };
             })
@@ -120,9 +112,8 @@ void SpawnSystem::Spawn(const MatchSettings& settings)
         .WithComponent(HealthComponent { .hitPoints = 1000, .maxHitPoints = 1000 })
         .WithComponent(shipModel(settings.playerTeam))
         .WithComponent(TransformComponent { .position = mRandom->Position(-range, range),
-                                            .rotation = glm::vec3(0.0, 0, 0),
-                                            .scale    = glm::vec3(3) })
-        .WithComponent(SphereColliderComponent { .radius = 3, .offset = glm::vec3(0) })
+                                            .scale    = fra::Vec3(3) })
+        .WithComponent(SphereColliderComponent { .radius = 3, .offset = fra::Vec3(0) })
         .WithComponent(RigidBodyComponent { .mass = 110.0f })
         .WithComponent(SpaceShipControlComponent {})
         .WithComponent(
@@ -141,9 +132,8 @@ void SpawnSystem::Spawn(const MatchSettings& settings)
             .WithComponent(AIControlledComponent { .behaviour = Behaviour::Patrol })
             .WithComponent(HealthComponent { .hitPoints = 1000, .maxHitPoints = 1000 })
             .WithComponent(shipModel(team))
-            .WithComponent(
-                TransformComponent { .position = glm::vec3(0), .rotation = glm::vec3(0.0, 0, 0), .scale = glm::vec3(3) })
-            .WithComponent(SphereColliderComponent { .radius = 3, .offset = glm::vec3(0) })
+            .WithComponent(TransformComponent { .scale = fra::Vec3(3) })
+            .WithComponent(SphereColliderComponent { .radius = 3, .offset = fra::Vec3(0) })
             .WithComponent(RigidBodyComponent { .mass = 110.0f })
             .WithComponent(SpaceShipControlComponent { .throttle = 1.0f })
             .WithComponent(

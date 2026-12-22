@@ -98,8 +98,8 @@ void LaserGunSystem::ShatterRock(fr::Entity target, const HealthComponent& targe
             mRegistry->CreateArchetypeBuilder()
                 .WithComponent(ModelComponent { .meshes   = &mAssetManager->GetRock1Model(),
                                                 .material = mAssetManager->GetRock1Material() })
-                .WithComponent(TransformComponent { .position = transform.position, .rotation = glm::vec3(0.0) })
-                .WithComponent(SphereColliderComponent { .radius = 1.0f, .offset = glm::vec3(0) })
+                .WithComponent(TransformComponent { .position = transform.position })
+                .WithComponent(SphereColliderComponent { .radius = 1.0f, .offset = fra::Vec3(0) })
                 .WithComponent(RigidBodyComponent {
                     .isKinematic = false, .kinematicIfStop = true, .mass = rigidBody.mass / count })
                 .WithComponent(HealthComponent { .hitPoints    = targetHealth.maxHitPoints / count,
@@ -116,7 +116,7 @@ void LaserGunSystem::ShatterRock(fr::Entity target, const HealthComponent& targe
 
                         rockTransform.position =
                             mRandom->PositionFrom(rockTransform.position, -radius, radius);
-                        rockTransform.scale       = glm::vec3(mRandom->Float(1.0f, maxSize));
+                        rockTransform.scale       = fra::Vec3(mRandom->Float(1.0f, maxSize));
                         rockRigidBody.velocity    = mRandom->Position(-velocity, velocity);
                         rockSphereCollider.radius = rockTransform.scale.x;
                     })
@@ -210,12 +210,12 @@ void LaserGunSystem::OnCollision(const CollisionEvent& event) const
     });
 }
 
-void LaserGunSystem::Shoot(fr::Entity owner, fra::MaterialHandle material, glm::vec3 position, glm::quat rotation,
-                           glm::vec3 velocity)
+void LaserGunSystem::Shoot(fr::Entity owner, fra::MaterialHandle material, fra::Vec3 position, fra::Quat rotation,
+                           fra::Vec3 velocity)
 {
     mRegistry->CreateEntity(
         BulletComponent { .owner = owner },
-        TransformComponent { .position = position, .rotation = rotation, .scale = glm::vec3(1.0) },
+        TransformComponent { .position = position, .rotation = rotation, .scale = fra::Vec3(1.0) },
         SphereColliderComponent { .radius = 1.0f },
         ModelComponent { .meshes = &mAssetManager->GetBulletModel(), .material = material },
         DecayComponent { .timeToLive = 1.0f },

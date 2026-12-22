@@ -91,8 +91,8 @@ void SpaceApp::StartUp()
     SDL_free(gamepads);
 
     auto lights = GetMainServiceProvider()->GetService<fra::LightService>();
-    auto key    = fra::MakeDirectionalLight(glm::vec3(-0.35f, -1.0f, -0.25f),
-                                            glm::vec3(1.0f, 0.97f, 0.92f), 2.5f);
+    auto key    = fra::MakeDirectionalLight(fra::Vec3(-0.35f, -1.0f, -0.25f),
+                                            fra::Vec3(1.0f, 0.97f, 0.92f), 2.5f);
     lights->AddLight(key);
 }
 
@@ -113,8 +113,8 @@ void SpaceApp::DrawMenu()
     mRenderer->BeginSceneInstances();
     mRenderer->EndSceneInstances();
     mMenuYaw += mWindow->GetDeltaTime() * .012f;
-    mRenderer->UpdateCamera(glm::vec3(0), { std::sin(mMenuYaw), 0.f, -std::cos(mMenuYaw) },
-                            { 0.f, 1.f, 0.f }, glm::radians(55.f), 1.f, mRenderer->GetDrawDistance());
+    mRenderer->UpdateCamera(fra::Vec3(0), { std::sin(mMenuYaw), 0.f, -std::cos(mMenuYaw) },
+                            { 0.f, 1.f, 0.f }, fra::Radians(55.f), 1.f, mRenderer->GetDrawDistance());
 
     auto& ui = mRenderer->GetUiContext();
     ui.Style().font = &mFont;
@@ -134,22 +134,22 @@ void SpaceApp::DrawMenu()
     const auto size = ui.LogicalSize();
     const float x = size.x * .5f - 320.f;
     const float y = size.y * .5f - 370.f;
-    constexpr glm::vec4 cyan { .28f, .84f, 1.f, 1.f };
-    constexpr glm::vec4 muted { .65f, .76f, .88f, 1.f };
-    constexpr glm::vec4 green { .35f, .94f, .63f, 1.f };
-    constexpr glm::vec4 red { 1.f, .43f, .38f, 1.f };
+    constexpr fra::Vec4 cyan { .28f, .84f, 1.f, 1.f };
+    constexpr fra::Vec4 muted { .65f, .76f, .88f, 1.f };
+    constexpr fra::Vec4 green { .35f, .94f, .63f, 1.f };
+    constexpr fra::Vec4 red { 1.f, .43f, .38f, 1.f };
 
     draw.Rect({ x - 48, y - 40, 736, 820 }, { .045f, .079f, .14f, 1.f }, 24, 2,
               { .14f, .24f, .36f, 1.f });
     draw.Text({ x, y, 640, 36 }, "S P A C E", mFont, 26, cyan);
-    draw.Text({ x, y + 42, 640, 72 }, "Nova partida", mFont, 56, glm::vec4(1));
+    draw.Text({ x, y + 42, 640, 72 }, "Nova partida", mFont, 56, fra::Vec4(1));
 
     ui.PushParent({ x, y + 180, 640, 60 });
     ui.BeginColumns("teams", 2, nullptr);
-    const auto teamButton = [&](Squad team, const char* name, glm::vec4 color) {
+    const auto teamButton = [&](Squad team, const char* name, fra::Vec4 color) {
         const bool selected = mSettings.playerTeam == team;
-        ui.PushStyleColor(fra::UiCol::Button, selected ? color * glm::vec4(.42f, .42f, .42f, 1.f)
-                                                      : glm::vec4(.1f, .15f, .22f, 1.f));
+        ui.PushStyleColor(fra::UiCol::Button, selected ? color * fra::Vec4(.42f, .42f, .42f, 1.f)
+                                                      : fra::Vec4(.1f, .15f, .22f, 1.f));
         if (ui.Button(name, { 312, 56 }))
             mSettings.playerTeam = team;
         ui.PopStyleColor();
@@ -164,7 +164,7 @@ void SpaceApp::DrawMenu()
     draw.Text({ x, y + 134, 640, 36 }, isGreen ? "Sua equipe é a verde" : "Sua equipe é a vermelha",
               mFont, 26, isGreen ? green : red);
 
-    const auto setting = [&](float top, const char* label, int& value, int min, int max, glm::vec4 color) {
+    const auto setting = [&](float top, const char* label, int& value, int min, int max, fra::Vec4 color) {
         ui.PushParent({ x, y + top + 38, 640, 40 });
         ui.PushStyleColor(fra::UiCol::SliderGrab, color);
         ui.SpinBox(label, &value, min, max, 1, { 640, 40 });

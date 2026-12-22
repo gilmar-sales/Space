@@ -19,7 +19,7 @@ PhysicsSystem::PhysicsSystem(const skr::Arc<fr::Registry>& registry, const skr::
                         [&](TransformComponent& collisorTransform, const SphereColliderComponent& collisorCollider,
                             RigidBodyComponent& collisorRigidBody) {
                             const auto delta    = targetTransform.position - collisorTransform.position;
-                            const auto distance = glm::length(delta);
+                            const auto distance = fra::Length(delta);
 
                             const auto totalForce = (targetCollider.radius + collisorCollider.radius - distance);
 
@@ -49,7 +49,7 @@ void PhysicsSystem::Update(float deltaTime)
             if (rigidBody.isKinematic)
                 return;
 
-            if (rigidBody.kinematicIfStop && glm::length(rigidBody.velocity) <= 0.01f)
+            if (rigidBody.kinematicIfStop && fra::Length(rigidBody.velocity) <= 0.01f)
             {
                 rigidBody.isKinematic     = true;
                 rigidBody.kinematicIfStop = false;

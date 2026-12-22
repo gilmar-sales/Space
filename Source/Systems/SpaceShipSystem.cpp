@@ -4,13 +4,13 @@
 #include "Components/SpaceShipControlComponent.hpp"
 #include "Components/TransformComponent.hpp"
 
-#include "glm/gtx/norm.hpp"
+#include <Freya/Math/Math.hpp>
 
 #include <cmath>
 
 void SpaceShipSystem::Update(float deltaTime)
 {
-    const float safeDt = glm::max(deltaTime, 1.0e-6f);
+    const float safeDt = fra::Max(deltaTime, 1.0e-6f);
 
     mRegistry->CreateMutation()->EachAsync(
         [deltaTime, safeDt](TransformComponent&        transform,
@@ -19,33 +19,34 @@ void SpaceShipSystem::Update(float deltaTime)
             if (spaceShipControl.throttle != 0.0f)
             {
                 rigidBody.ApplyForce(transform.GetForwardDirection(),
-                                     glm::clamp(spaceShipControl.throttle, 0.0f, 1.0f) * MaxThrust *
+                                     fra::Clamp(spaceShipControl.throttle, 0.0f, 1.0f) * MaxThrust *
                                          spaceShipControl.boostFactor,
                                      deltaTime);
             }
 
-            const glm::vec3 input = glm::clamp(
-                glm::vec3(spaceShipControl.pitchInput, spaceShipControl.yawInput, spaceShipControl.rollInput),
-                glm::vec3(-1.0f),
-                glm::vec3(1.0f));
+            const fra::Vec3 input {
+                fra::Clamp(spaceShipControl.pitchInput, -1.0f, 1.0f),
+                fra::Clamp(spaceShipControl.yawInput, -1.0f, 1.0f),
+                fra::Clamp(spaceShipControl.rollInput, -1.0f, 1.0f),
+            };
 
-            const glm::vec3 targetAngularVelocity = input * MaxAngularSpeed;
-            const glm::vec3 angularDelta          = targetAngularVelocity - rigidBody.angularVelocity;
+            const fra::Vec3 targetAngularVelocity = input * MaxAngularSpeed;
+            const fra::Vec3 angularDelta          = targetAngularVelocity - rigidBody.angularVelocity;
             const float     maxAngularChange      = AngularAcceleration * deltaTime;
 
-            if (glm::length2(angularDelta) > 1.0e-4f)
+            if (fra::LengthSquared(angularDelta) > 1.0e-4f)
             {
-                const float deltaLength = glm::length(angularDelta);
+                const float deltaLength = fra::Length(angularDelta);
                 rigidBody.angularVelocity +=
-                    angularDelta * glm::min(1.0f, maxAngularChange / deltaLength);
+                    angularDelta * fra::Min(1.0f, maxAngularChange / deltaLength);
             }
 
-            if (glm::length2(input) < 1.0e-4f)
+            if (fra::LengthSquared(input) < 1.0e-4f)
             {
                 rigidBody.angularVelocity *= std::exp(-AngularDamping * deltaTime);
             }
 
-            float angularSpeed = glm::length(rigidBody.angularVelocity);
+            float angularSpeed = fra::Length(rigidBody.angularVelocity);
             if (angularSpeed > MaxAngularSpeed)
             {
                 rigidBody.angularVelocity *= MaxAngularSpeed / angularSpeed;
@@ -54,12 +55,12 @@ void SpaceShipSystem::Update(float deltaTime)
 
             if (angularSpeed > 1.0e-4f)
             {
-                const glm::vec3 worldAngularVelocity =
+                const fra::Vec3 worldAngularVelocity =
                     transform.GetRightDirection() * rigidBody.angularVelocity.x +
                     transform.GetUpDirection() * rigidBody.angularVelocity.y +
                     transform.GetForwardDirection() * rigidBody.angularVelocity.z;
 
-                transform.Rotate(glm::normalize(worldAngularVelocity), angularSpeed, deltaTime);
+                transform.Rotate(fra::Normalize(worldAngularVelocity), angularSpeed, deltaTime);
             }
 
             // Mouse: queued degrees this step. Rotate by exactly that amount so

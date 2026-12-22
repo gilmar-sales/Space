@@ -10,7 +10,7 @@ void OctreeSystem::BuildOctree()
     if (mKinematicOctree == nullptr)
     {
         mKinematicAllocator->reset();
-        mKinematicOctree = mKinematicAllocator->construct<Octree>(glm::vec3(0), 200'000.0f, mKinematicAllocator);
+        mKinematicOctree = mKinematicAllocator->construct<Octree>(fra::Vec3(0), 200'000.0f, mKinematicAllocator);
 
         mRegistry->CreateMutation()->EachAsync(
             [this](fr::Entity               entity,
@@ -30,7 +30,7 @@ void OctreeSystem::BuildOctree()
     }
 
     mAllocator->reset();
-    mOctree = mAllocator->construct<Octree>(glm::vec3(0), 200'000.0f, mAllocator);
+    mOctree = mAllocator->construct<Octree>(fra::Vec3(0), 200'000.0f, mAllocator);
 
     mRegistry->CreateMutation()->EachAsync(
         [this](fr::Entity               entity,

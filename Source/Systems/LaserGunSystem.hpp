@@ -28,8 +28,8 @@ public:
 
     void OnCollision(const CollisionEvent& event) const;
 
-    void Shoot(fr::Entity owner, fra::MaterialHandle material, glm::vec3 position, glm::quat rotation,
-               glm::vec3 velocity);
+    void Shoot(fr::Entity owner, fra::MaterialHandle material, fra::Vec3 position, fra::Quat rotation,
+               fra::Vec3 velocity);
 
   private:
     void ConvertShip(fr::Entity target, Squad newSquad) const;

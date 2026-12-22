@@ -11,13 +11,13 @@
 #include <algorithm>
 #include <vector>
 
-#include <glm/gtc/matrix_transform.hpp>
+#include <Freya/Math/Math.hpp>
 
 namespace
 {
-constexpr glm::vec4 HealthBarBackground { 0.08f, 0.08f, 0.08f, 0.85f };
-constexpr glm::vec4 AllyHealthForeground { 0.25f, 0.85f, 0.35f, 1.0f };
-constexpr glm::vec4 EnemyHealthForeground { 0.90f, 0.25f, 0.20f, 1.0f };
+constexpr fra::Vec4 HealthBarBackground { 0.08f, 0.08f, 0.08f, 0.85f };
+constexpr fra::Vec4 AllyHealthForeground { 0.25f, 0.85f, 0.35f, 1.0f };
+constexpr fra::Vec4 EnemyHealthForeground { 0.90f, 0.25f, 0.20f, 1.0f };
 constexpr float     HealthBarWidth   = 6.0f;
 constexpr float     HealthBarHeight  = 0.55f;
 constexpr float     HealthBarYOffset = 4.0f;
@@ -30,7 +30,7 @@ fra::SceneTransform ToSceneTransform(const TransformComponent& transform)
     return fra::SceneTransform {
         .position = transform.position,
         .scale    = transform.scale,
-        .rotation = glm::inverse(transform.rotation),
+        .rotation = fra::Inverse(transform.rotation),
     };
 }
 } // namespace
@@ -85,7 +85,7 @@ void RenderSystem::BeginFrame()
             const auto cameraTarget = transform.position + transform.GetForwardDirection() * 1500.0f;
             const auto cameraUp     = transform.GetUpDirection();
 
-            constexpr float fovRadians = glm::radians(45.0f);
+            constexpr float fovRadians = fra::Radians(45.0f);
             constexpr float nearPlane  = 1.0f;
             const float     farPlane   = mRenderer->GetDrawDistance();
             const float     aspect =
@@ -93,7 +93,7 @@ void RenderSystem::BeginFrame()
 
             mRenderer->UpdateCamera(cameraPosition, cameraTarget, cameraUp, fovRadians, nearPlane, farPlane);
 
-            const auto view       = glm::lookAt(cameraPosition, cameraTarget, cameraUp);
+            const auto view       = fra::LookAt(cameraPosition, cameraTarget, cameraUp);
             const auto projection = mRenderer->MakeProjection(fovRadians, aspect, nearPlane, farPlane);
             mViewProj             = projection * view;
         });

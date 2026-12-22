@@ -29,7 +29,7 @@ constexpr auto  LEADER_SEARCH_RADIUS   = 160.0f;
 constexpr float BRAKING_DISTANCE       = 55.0f;
 constexpr float RETARGET_SCORE_MARGIN  = 35.0f;
 constexpr float MANEUVER_MIN_TIME      = 0.8f;
-const auto      SHOOT_ANGLE_TRESHOLD   = glm::cos(glm::radians(20.0f));
+const auto      SHOOT_ANGLE_TRESHOLD   = std::cos(fra::Radians(20.0f));
 
 float EntityNoise(fr::Entity entity, uint32_t salt = 0)
 {
@@ -54,31 +54,31 @@ float FrustrationThresholdFor(const AIControlledComponent& ai)
     return FRUSTRATION_BASE * (1.35f - ai.aggression * 0.5f);
 }
 
-float ScoreTarget(const TransformComponent& self, const glm::vec3& candidatePos, float chaseDistance)
+float ScoreTarget(const TransformComponent& self, const fra::Vec3& candidatePos, float chaseDistance)
 {
     const auto  toCandidate = candidatePos - self.position;
-    const float distance    = glm::length(toCandidate);
+    const float distance    = fra::Length(toCandidate);
     if (distance < 0.001f)
         return -1.0e6f;
 
     const auto  direction = toCandidate / distance;
-    const float facing    = glm::dot(self.GetForwardDirection(), direction);
+    const float facing    = fra::Dot(self.GetForwardDirection(), direction);
     return facing * chaseDistance - distance;
 }
 
-glm::vec3 SafeNormalize(const glm::vec3& v, const glm::vec3& fallback = WORLD_FORWARD)
+fra::Vec3 SafeNormalize(const fra::Vec3& v, const fra::Vec3& fallback = WORLD_FORWARD)
 {
-    const float len = glm::length(v);
+    const float len = fra::Length(v);
     if (len < 0.001f)
         return fallback;
     return v / len;
 }
 
-glm::vec3 LateralAxis(const glm::vec3& toTarget)
+fra::Vec3 LateralAxis(const fra::Vec3& toTarget)
 {
-    glm::vec3 lateral = glm::cross(toTarget, WORLD_UP);
-    if (glm::length(lateral) < 0.001f)
-        lateral = glm::cross(toTarget, WORLD_RIGHT);
+    fra::Vec3 lateral = fra::Cross(toTarget, WORLD_UP);
+    if (fra::Length(lateral) < 0.001f)
+        lateral = fra::Cross(toTarget, WORLD_RIGHT);
     return SafeNormalize(lateral);
 }
 } // namespace
@@ -125,14 +125,14 @@ void AIControlSystem::Patrol(fr::Entity entity, AIControlledComponent& aiControl
 {
     spaceShipControl.throttle = PATROL_THROTTLE * (0.7f + aiControlled.aggression * 0.5f);
 
-    const float wanderPhase = EntityNoise(entity, 7) * glm::two_pi<float>();
+    const float wanderPhase = EntityNoise(entity, 7) * fra::TwoPi;
     const float wanderAmp   = 0.25f + EntityNoise(entity, 13) * 0.35f;
     spaceShipControl.yawInput   = std::sin(wanderPhase) * wanderAmp;
     spaceShipControl.pitchInput = std::cos(wanderPhase * 0.7f) * wanderAmp * 0.5f;
-    spaceShipControl.rollInput  = glm::dot(transform.GetRightDirection(), WORLD_UP) * 0.5f;
+    spaceShipControl.rollInput  = fra::Dot(transform.GetRightDirection(), WORLD_UP) * 0.5f;
 
     const auto obstacle = ComputeObstacleAvoidance(entity, transform);
-    if (glm::dot(obstacle, obstacle) > 0.001f)
+    if (fra::Dot(obstacle, obstacle) > 0.001f)
     {
         ApplySteering(spaceShipControl, transform, SafeNormalize(transform.GetForwardDirection() + obstacle),
                       transform.GetForwardDirection());
@@ -182,7 +182,7 @@ void AIControlSystem::Chase(fr::Entity entity, AIControlledComponent& aiControll
             }
 
             const auto distanceVector = targetTransform.position - transform.position;
-            const auto distance       = glm::length(distanceVector);
+            const auto distance       = fra::Length(distanceVector);
 
             if (distance > chaseDistance || distance < 0.001f)
             {
@@ -211,12 +211,12 @@ void AIControlSystem::Chase(fr::Entity entity, AIControlledComponent& aiControll
 
             const auto toTarget   = distanceVector / distance;
             const auto forward    = transform.GetForwardDirection();
-            const auto forwardDot = glm::dot(forward, toTarget);
+            const auto forwardDot = fra::Dot(forward, toTarget);
 
             if (forwardDot < 0.25f)
                 aiControlled.frustration += deltaTime * (1.2f - aiControlled.aggression * 0.4f);
             else
-                aiControlled.frustration = glm::max(0.0f, aiControlled.frustration - deltaTime * 0.6f);
+                aiControlled.frustration = fra::Max(0.0f, aiControlled.frustration - deltaTime * 0.6f);
 
             if (aiControlled.frustration >= FrustrationThresholdFor(aiControlled) &&
                 aiControlled.retargetCooldown <= 0.0f)
@@ -259,31 +259,31 @@ void AIControlSystem::Chase(fr::Entity entity, AIControlledComponent& aiControll
                                  deltaTime);
 
             const auto separation = ComputeSeparation(entity, squad, transform);
-            if (glm::dot(separation, separation) > 0.001f)
+            if (fra::Dot(separation, separation) > 0.001f)
                 desired = SafeNormalize(desired + separation * SEPARATION_WEIGHT, desired);
 
             const auto obstacle = ComputeObstacleAvoidance(entity, transform);
-            if (glm::dot(obstacle, obstacle) > 0.001f)
+            if (fra::Dot(obstacle, obstacle) > 0.001f)
                 desired = SafeNormalize(desired + obstacle * OBSTACLE_WEIGHT, desired);
 
-            glm::vec3 faceDirection = toTarget;
+            fra::Vec3 faceDirection = toTarget;
             if (aiControlled.maneuver == CombatManeuver::Reposition)
                 faceDirection = desired;
 
             ApplySteering(spaceShipControl, transform, desired, faceDirection);
 
-            const float alignment = glm::max(0.0f, glm::dot(forward, desired));
+            const float alignment = fra::Max(0.0f, fra::Dot(forward, desired));
             float       distanceFactor =
-                glm::clamp(distance / BRAKING_DISTANCE, 0.35f, 1.0f);
+                fra::Clamp(distance / BRAKING_DISTANCE, 0.35f, 1.0f);
 
             if (aiControlled.maneuver == CombatManeuver::Orbit || aiControlled.maneuver == CombatManeuver::Strafe)
-                distanceFactor = glm::mix(0.55f, 0.95f, aiControlled.orbitBias);
+                distanceFactor = fra::Mix(0.55f, 0.95f, aiControlled.orbitBias);
             else if (aiControlled.maneuver == CombatManeuver::Reposition)
                 distanceFactor = 1.0f;
 
-            spaceShipControl.throttle = glm::mix(0.4f, 1.0f, alignment) * distanceFactor;
+            spaceShipControl.throttle = fra::Mix(0.4f, 1.0f, alignment) * distanceFactor;
 
-            const bool canShoot = distance <= shootRange && glm::dot(forward, toTarget) > SHOOT_ANGLE_TRESHOLD &&
+            const bool canShoot = distance <= shootRange && fra::Dot(forward, toTarget) > SHOOT_ANGLE_TRESHOLD &&
                                   aiControlled.maneuver != CombatManeuver::Reposition;
             laserGun.triggered = canShoot;
 
@@ -317,7 +317,7 @@ void AIControlSystem::Flee(fr::Entity entity, AIControlledComponent& aiControlle
     spaceShipControl.throttle    = 1.0f;
     spaceShipControl.boostFactor = BoostFactor;
 
-    glm::vec3 fleeDir = transform.GetForwardDirection();
+    fra::Vec3 fleeDir = transform.GetForwardDirection();
     bool      steered = false;
 
     if (aiControlled.target != 0)
@@ -336,7 +336,7 @@ void AIControlSystem::Flee(fr::Entity entity, AIControlledComponent& aiControlle
     ApplySteering(spaceShipControl, transform, desired, desired);
 
     if (!steered)
-        spaceShipControl.rollInput = glm::dot(transform.GetRightDirection(), WORLD_UP);
+        spaceShipControl.rollInput = fra::Dot(transform.GetRightDirection(), WORLD_UP);
 }
 
 std::optional<fr::Entity> AIControlSystem::FindBestTarget(fr::Entity entity, const AIControlledComponent& ai,
@@ -431,7 +431,7 @@ std::optional<fr::Entity> AIControlSystem::FindSquadLeaderTarget(fr::Entity enti
     if (bestLeader == 0 || leaderTarget == 0)
         return std::nullopt;
 
-    glm::vec3 targetPosition = transform.position;
+    fra::Vec3 targetPosition = transform.position;
     bool      targetValid    = false;
     mRegistry->TryGetComponents<TransformComponent, SquadComponent>(
         leaderTarget, [&](const TransformComponent& targetTransform, const SquadComponent& targetSquad) {
@@ -452,7 +452,7 @@ std::optional<fr::Entity> AIControlSystem::FindSquadLeaderTarget(fr::Entity enti
 }
 
 int AIControlSystem::CountPursuers(fr::Entity target, const SquadComponent& squad, fr::Entity self,
-                                   const glm::vec3& targetPosition) const
+                                   const fra::Vec3& targetPosition) const
 {
     thread_local std::vector<Particle> nearby;
     nearby.clear();
@@ -483,7 +483,7 @@ int AIControlSystem::CountPursuers(fr::Entity target, const SquadComponent& squa
     return count;
 }
 
-glm::vec3 AIControlSystem::ComputeSeparation(fr::Entity entity, const SquadComponent& squad,
+fra::Vec3 AIControlSystem::ComputeSeparation(fr::Entity entity, const SquadComponent& squad,
                                              const TransformComponent& transform) const
 {
     thread_local std::vector<Particle> nearby;
@@ -493,7 +493,7 @@ glm::vec3 AIControlSystem::ComputeSeparation(fr::Entity entity, const SquadCompo
         Particle { .entity = entity, .transform = transform, .sphereCollider = { .radius = SEPARATION_RADIUS } };
     mOctree->Query(queryParticle, nearby);
 
-    glm::vec3 separation { 0.0f };
+    fra::Vec3 separation { 0.0f };
 
     for (const auto& other : nearby)
     {
@@ -509,7 +509,7 @@ glm::vec3 AIControlSystem::ComputeSeparation(fr::Entity entity, const SquadCompo
             continue;
 
         const auto  offset = transform.position - other.transform.position;
-        const float dist   = glm::length(offset);
+        const float dist   = fra::Length(offset);
         if (dist < 0.001f || dist >= SEPARATION_RADIUS)
             continue;
 
@@ -520,7 +520,7 @@ glm::vec3 AIControlSystem::ComputeSeparation(fr::Entity entity, const SquadCompo
     return separation;
 }
 
-glm::vec3 AIControlSystem::ComputeObstacleAvoidance(fr::Entity entity, const TransformComponent& transform) const
+fra::Vec3 AIControlSystem::ComputeObstacleAvoidance(fr::Entity entity, const TransformComponent& transform) const
 {
     thread_local std::vector<Particle> nearby;
     nearby.clear();
@@ -537,33 +537,33 @@ glm::vec3 AIControlSystem::ComputeObstacleAvoidance(fr::Entity entity, const Tra
         Particle { .entity = entity, .transform = transform, .sphereCollider = { .radius = OBSTACLE_PROBE_RADIUS * 1.5f } };
     mOctree->QueryKinematic(localProbe, nearby);
 
-    glm::vec3 avoidance { 0.0f };
+    fra::Vec3 avoidance { 0.0f };
 
     for (const auto& obstacle : nearby)
     {
         const auto  offset = transform.position - obstacle.transform.position;
-        const float dist   = glm::length(offset);
+        const float dist   = fra::Length(offset);
         const float danger = obstacle.sphereCollider.radius + OBSTACLE_PROBE_RADIUS + 10.0f;
         if (dist < 0.001f || dist > danger + OBSTACLE_LOOKAHEAD)
             continue;
 
-        const float weight = 1.0f - glm::clamp(dist / (danger + OBSTACLE_LOOKAHEAD), 0.0f, 1.0f);
+        const float weight = 1.0f - fra::Clamp(dist / (danger + OBSTACLE_LOOKAHEAD), 0.0f, 1.0f);
         avoidance += SafeNormalize(offset) * (weight * weight);
     }
 
     return avoidance;
 }
 
-glm::vec3 AIControlSystem::ComputeCombatAim(fr::Entity entity, AIControlledComponent& ai,
+fra::Vec3 AIControlSystem::ComputeCombatAim(fr::Entity entity, AIControlledComponent& ai,
                                             const TransformComponent& transform,
-                                            const TransformComponent& targetTransform, const glm::vec3& toTarget,
+                                            const TransformComponent& targetTransform, const fra::Vec3& toTarget,
                                             float distance, float shootRange, float deltaTime) const
 {
     ai.maneuverTime += deltaTime;
 
     const bool canSwitch = ai.maneuverTime >= MANEUVER_MIN_TIME;
     const auto forward   = transform.GetForwardDirection();
-    const auto forwardDot = glm::dot(forward, toTarget);
+    const auto forwardDot = fra::Dot(forward, toTarget);
 
     if (canSwitch)
     {
@@ -598,22 +598,22 @@ glm::vec3 AIControlSystem::ComputeCombatAim(fr::Entity entity, AIControlledCompo
         }
     }
 
-    glm::vec3 aimPoint = targetTransform.position;
+    fra::Vec3 aimPoint = targetTransform.position;
     mRegistry->TryGetComponents<RigidBodyComponent>(ai.target, [&](const RigidBodyComponent& body) {
-        const float closingSpeed = glm::max(1.0f, glm::length(body.velocity));
-        const float leadTime     = glm::clamp(distance / closingSpeed, 0.0f, LEAD_TIME_MAX);
+        const float closingSpeed = fra::Max(1.0f, fra::Length(body.velocity));
+        const float leadTime     = fra::Clamp(distance / closingSpeed, 0.0f, LEAD_TIME_MAX);
         aimPoint += body.velocity * leadTime;
     });
 
     const auto lateral = LateralAxis(toTarget);
-    const auto orbitUp = SafeNormalize(glm::cross(lateral, toTarget), WORLD_UP);
+    const auto orbitUp = SafeNormalize(fra::Cross(lateral, toTarget), WORLD_UP);
     const float flank  = ai.flankSign;
 
     switch (ai.maneuver)
     {
         case CombatManeuver::Orbit: {
             const float orbitRadius = shootRange * ORBIT_RADIUS_FACTOR * (0.85f + ai.orbitBias * 0.4f);
-            const float angle       = EntityNoise(entity, 11) * glm::two_pi<float>();
+            const float angle       = EntityNoise(entity, 11) * fra::TwoPi;
             const auto  tangent     = SafeNormalize(lateral * flank + orbitUp * 0.25f);
             aimPoint = targetTransform.position + tangent * orbitRadius;
             aimPoint += (lateral * std::cos(angle) + orbitUp * std::sin(angle)) * (APPROACH_SPREAD * 0.25f);
@@ -633,8 +633,8 @@ glm::vec3 AIControlSystem::ComputeCombatAim(fr::Entity entity, AIControlledCompo
         default: {
             const float spread =
                 APPROACH_SPREAD * (0.35f + 0.65f * EntityNoise(entity, 3)) * (ai.squadLeader != 0 ? 1.35f : 1.0f) *
-                glm::clamp(distance / shootRange, 0.2f, 1.0f);
-            const float angle = EntityNoise(entity, 11) * glm::two_pi<float>();
+                fra::Clamp(distance / shootRange, 0.2f, 1.0f);
+            const float angle = EntityNoise(entity, 11) * fra::TwoPi;
             aimPoint += (lateral * flank * std::cos(angle) + orbitUp * std::sin(angle)) * spread;
             break;
         }
@@ -644,7 +644,7 @@ glm::vec3 AIControlSystem::ComputeCombatAim(fr::Entity entity, AIControlledCompo
 }
 
 void AIControlSystem::ApplySteering(SpaceShipControlComponent& spaceShipControl, const TransformComponent& transform,
-                                    const glm::vec3& desiredDirection, const glm::vec3& faceDirection)
+                                    const fra::Vec3& desiredDirection, const fra::Vec3& faceDirection)
 {
     const auto desired = SafeNormalize(desiredDirection, transform.GetForwardDirection());
     const auto face    = SafeNormalize(faceDirection, desired);
@@ -652,20 +652,20 @@ void AIControlSystem::ApplySteering(SpaceShipControlComponent& spaceShipControl,
     // Blend movement intent with facing so orbit/strafe can still line up shots.
     const auto steerTarget = SafeNormalize(desired * 0.55f + face * 0.45f, desired);
 
-    glm::vec3   worldTorque = glm::cross(steerTarget, transform.GetForwardDirection());
-    const float forwardDot  = glm::dot(transform.GetForwardDirection(), steerTarget);
+    fra::Vec3   worldTorque = fra::Cross(steerTarget, transform.GetForwardDirection());
+    const float forwardDot  = fra::Dot(transform.GetForwardDirection(), steerTarget);
 
-    if (glm::length(worldTorque) < 0.001f)
+    if (fra::Length(worldTorque) < 0.001f)
     {
         if (forwardDot < 0.0f)
             worldTorque = transform.GetUpDirection();
         else
-            worldTorque = glm::vec3(0.0f);
+            worldTorque = fra::Vec3(0.0f);
     }
 
-    spaceShipControl.pitchInput = glm::dot(worldTorque, transform.GetRightDirection());
-    spaceShipControl.yawInput   = glm::dot(worldTorque, transform.GetUpDirection());
-    spaceShipControl.rollInput  = glm::dot(transform.GetRightDirection(), WORLD_UP);
+    spaceShipControl.pitchInput = fra::Dot(worldTorque, transform.GetRightDirection());
+    spaceShipControl.yawInput   = fra::Dot(worldTorque, transform.GetUpDirection());
+    spaceShipControl.rollInput  = fra::Dot(transform.GetRightDirection(), WORLD_UP);
 }
 
 void AIControlSystem::UpdateBoost(AIControlledComponent& aiControlled, SpaceShipControlComponent& spaceShipControl,

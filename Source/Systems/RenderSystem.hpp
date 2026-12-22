@@ -29,7 +29,7 @@ class RenderSystem final : public fr::System
 
     std::vector<Particle> mRenderables;
     std::uint32_t         mInstanceReserve { 30'000 };
-    glm::mat4             mViewProj { 1.0f };
+    fra::Mat4             mViewProj { 1.0f };
 
     skr::Arc<fra::Renderer>     mRenderer;
     skr::Arc<fra::Window>       mWindow;
