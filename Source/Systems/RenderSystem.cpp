@@ -9,8 +9,6 @@
 #include <Freya/Asset/SceneInstanceUpload.hpp>
 
 #include <algorithm>
-#include <cmath>
-#include <print>
 #include <vector>
 
 #include <Freya/Math/Math.hpp>
@@ -48,13 +46,6 @@ RenderSystem::RenderSystem(const skr::Arc<fr::Registry>& registry, const skr::Ar
     mRenderables.reserve(30'000);
 
     eventManager->Subscribe<fra::KeyPressedEvent>([this](const fra::KeyPressedEvent& event) {
-        // F4 cycles the impostor threshold: off, 8, 16, 32 pixels.
-        if (mPlayer && event.key == fra::KeyCode::F4)
-        {
-            mImpostorPixels = mImpostorPixels >= 32.f ? 0.f : std::max(8.f, mImpostorPixels * 2.f);
-            std::println("Impostor threshold: {} px [F4]", mImpostorPixels);
-        }
-
         if (!mPlayer || event.key != fra::KeyCode::F2)
             return;
 
@@ -101,9 +92,6 @@ void RenderSystem::BeginFrame()
             const float     aspect =
                 static_cast<float>(mWindow->GetWidth()) / static_cast<float>(std::max(mWindow->GetHeight(), 1u));
 
-            mCameraPosition = cameraPosition;
-            mCameraRight    = fra::Normalize(fra::Cross(cameraTarget - cameraPosition, cameraUp));
-            mCameraUp       = fra::Normalize(fra::Cross(mCameraRight, cameraTarget - cameraPosition));
             mRenderer->UpdateCamera(cameraPosition, cameraTarget, cameraUp, fovRadians, nearPlane, farPlane);
 
             const auto view       = fra::LookAt(cameraPosition, cameraTarget, cameraUp);
@@ -150,9 +138,6 @@ void RenderSystem::SubmitScene()
                     if (model.meshes == nullptr || model.meshes->empty())
                         return;
 
-                    if (mRegistry->HasComponent<SquadComponent>(renderable.entity) && SubmitImpostor(model, transform))
-                        return;
-
                     const auto sceneTransform = ToSceneTransform(transform);
                     for (const auto mesh : *model.meshes)
                     {
@@ -181,40 +166,6 @@ void RenderSystem::SubmitScene()
 
     if (uploaded > mInstanceReserve)
         mInstanceReserve = uploaded;
-}
-
-bool RenderSystem::SubmitImpostor(const ModelComponent& model, const TransformComponent& transform)
-{
-    if (mImpostorPixels <= 0.f)
-        return false;
-
-    const auto* impostor = mImpostors->Find(model.meshes);
-    if (impostor == nullptr)
-        return false;
-
-    const auto  rotation = fra::Inverse(transform.rotation); // model to world
-    const auto  center   = transform.position + rotation * (impostor->center * transform.scale.x);
-    const float size     = impostor->diameter * transform.scale.x;
-    const float focal    = mWindow->GetHeight() / (2.f * std::tan(fra::Radians(45.f) * 0.5f));
-    const float dist     = std::max(fra::Length(mCameraPosition - center), 1.f);
-
-    // Only ships smaller on screen than the threshold.
-    if (size * focal / dist >= mImpostorPixels)
-        return false;
-
-    const auto toCamera = transform.rotation * fra::Normalize(mCameraPosition - center);
-    const auto view     = ShipImpostors::Select(*impostor, toCamera);
-    const auto up       = rotation * view.up;
-
-    mRenderer->GetBillboardDraw().Quad(fra::Billboard {
-        .worldPos     = center,
-        .size         = fra::Vec2(size),
-        .textureIndex = view.texture,
-        // The default Vfx layer does not show up here.
-        .layer    = fra::BillboardLayer::Ui,
-        .rotation = std::atan2(-fra::Dot(up, mCameraRight), fra::Dot(up, mCameraUp)),
-    });
-    return true;
 }
 
 void RenderSystem::SubmitHealthBars()

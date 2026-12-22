@@ -8,13 +8,16 @@
 #include "Systems/RenderSystem.hpp"
 #include "Systems/SpawnSystem.hpp"
 
+#include <Freya/Asset/ImpostorBaker.hpp>
 #include <Freya/Asset/LightingTechniqueRegistry.hpp>
+#include <Freya/Asset/MeshPool.hpp>
 #include <SDL3/SDL.h>
 
 #include <cmath>
 
 #include <cstdio>
 #include <format>
+#include <print>
 #include <stdexcept>
 
 SpaceApp::SpaceApp(const skr::Arc<skr::ServiceProvider>& serviceProvider,
@@ -35,7 +38,6 @@ void SpaceApp::StartMatch()
     auto render = sp->GetService<RenderSystem>();
     render->mPlayer = player;
     render->mPerformance = &mPerformance;
-    render->mImpostors = &mImpostors;
     render->mEnabled = true;
     sp->GetService<InputSystem>()->mPlaying = true;
     sp->GetService<PlayerControlSystem>()->SetPlayer(player);
@@ -77,6 +79,14 @@ void SpaceApp::StartUp()
     mEventManager->Subscribe<fra::KeyPressedEvent>([this](const fra::KeyPressedEvent& event) {
         if (mPlaying && event.key == fra::KeyCode::Escape)
             mReturnRequested = true;
+
+        // F4 cycles the impostor threshold: off, 8, 16, 32 pixels.
+        if (mPlaying && event.key == fra::KeyCode::F4)
+        {
+            mImpostorPixels = mImpostorPixels >= 32.f ? 0.f : std::max(8.f, mImpostorPixels * 2.f);
+            ApplyImpostors();
+            std::println("Impostor threshold: {} px [F4]", mImpostorPixels);
+        }
     });
 
     SDL_AddGamepadMappingsFromFile("./Resources/gamecontrollerdb.txt");
@@ -98,10 +108,34 @@ void SpaceApp::StartUp()
                                             fra::Vec3(1.0f, 0.97f, 0.92f), 2.5f);
     lights->AddLight(key);
 
-    const auto sp     = GetMainServiceProvider();
-    const auto assets = sp->GetService<AssetManager>();
-    mImpostors.Bake(sp, *mRenderer, assets->GetPlayerShipModel(), assets->GetPlayerShipMaterial());
-    mImpostors.Bake(sp, *mRenderer, assets->GetEnemyShipModel(), assets->GetEnemyShipMaterial());
+    const auto assets = GetMainServiceProvider()->GetService<AssetManager>();
+    BakeImpostor(assets->GetPlayerShipModel(), assets->GetPlayerShipMaterial());
+    BakeImpostor(assets->GetEnemyShipModel(), assets->GetEnemyShipMaterial());
+    ApplyImpostors();
+}
+
+void SpaceApp::BakeImpostor(const std::vector<fra::MeshHandle>& meshes, fra::MaterialHandle material)
+{
+    std::vector<fra::ImpostorBakePart> parts;
+    for (const auto mesh : meshes)
+        parts.push_back({ .mesh = mesh, .material = material });
+
+    fra::ImpostorBaker baker(GetMainServiceProvider());
+    // Ships are seen from every side, unlike objects standing on the ground.
+    if (const auto result = baker.Bake(parts, { .mode = fra::ImpostorMode::Sphere, .gridSize = 12 }))
+        mImpostors.push_back({ &meshes, result->atlas });
+}
+
+void SpaceApp::ApplyImpostors()
+{
+    auto meshPool = GetMainServiceProvider()->GetService<fra::MeshPool>();
+    for (const auto& [meshes, atlas] : mImpostors)
+    {
+        if (mImpostorPixels > 0.f)
+            meshPool->SetImpostor(*meshes, atlas, mImpostorPixels);
+        else
+            meshPool->ClearImpostor(meshes->front());
+    }
 }
 
 void SpaceApp::Update()

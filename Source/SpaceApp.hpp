@@ -1,10 +1,11 @@
 #pragma once
 
 #include "MatchSettings.hpp"
-#include "ShipImpostors.hpp"
 
 #include <Freya/Freya.hpp>
 #include <Freyr/Freyr.hpp>
+
+#include <vector>
 
 class SpaceApp final : public fra::AbstractApplication
 {
@@ -24,11 +25,20 @@ class SpaceApp final : public fra::AbstractApplication
     void StartMatch();
     void ReturnToMenu();
     void DrawMenu();
+    void BakeImpostor(const std::vector<fra::MeshHandle>& meshes, fra::MaterialHandle material);
+    void ApplyImpostors();
 
     MatchSettings mSettings;
     fra::FontAtlas mFont;
     fra::PerformanceWindow mPerformance;
-    ShipImpostors          mImpostors;
+
+    struct ShipImpostor
+    {
+        const std::vector<fra::MeshHandle>* meshes;
+        fra::ImpostorAtlas                  atlas;
+    };
+    std::vector<ShipImpostor> mImpostors;
+    float                     mImpostorPixels = 16.f; // 0 = off
     float mMenuYaw = 0.f;
     bool mPlaying = false;
     bool mReturnRequested = false;

@@ -18,7 +18,7 @@ fetchcontent_declare(
 fetchcontent_declare(
         freya
         GIT_REPOSITORY "https://github.com/gilmar-sales/Freya.git"
-        GIT_TAG "v0.81.0"
+        GIT_TAG "v0.84.0"
 )
 
 # Freyr creates Skirnir and simdjson before shared Freya can enable PIC.
