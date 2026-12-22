@@ -45,11 +45,11 @@ class Octree
 
     void Build();
 
-    /// Hides the entity from queries. It is dropped from storage on the next Clear.
+    /// Hides the entity from queries. It is dropped from storage on the next Clear or Compact.
     void Remove(fr::Entity entity);
 
-    /// Appends the particles that are still visible.
-    void CopyTo(std::vector<Particle>& out) const;
+    /// Drops the removed particles from storage, keeping the rest for the next Build. Needs exclusive access.
+    void Compact();
 
     void Query(const Particle& particle, std::vector<Particle>& found) const;
 

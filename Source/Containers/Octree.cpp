@@ -127,13 +127,21 @@ void Octree::Remove(const fr::Entity entity)
     std::atomic_ref(mVisible[mIndexByEntity[id] - 1]).store(0, std::memory_order_relaxed);
 }
 
-void Octree::CopyTo(std::vector<Particle>& out) const
+void Octree::Compact()
 {
+    std::size_t kept = 0;
+
     for (std::uint32_t i = 0; i < mItems.size(); ++i)
     {
         if (IsVisible(i))
-            out.push_back(mItems[i]);
+            mItems[kept++] = mItems[i];
     }
+
+    mItems.erase(mItems.begin() + kept, mItems.end());
+
+    // Indices changed: the tree is empty until the next Build.
+    mNodes.clear();
+    mIndexByEntity.clear();
 }
 
 template <typename TOverlaps, typename TAccepts>

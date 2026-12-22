@@ -1,6 +1,6 @@
 #include "OctreeSystem.hpp"
 
-#include <unordered_set>
+#include <algorithm>
 
 void OctreeSystem::Rebuild()
 {
@@ -46,19 +46,12 @@ void OctreeSystem::MergeSettled()
 {
     if (!mPendingInserts.empty())
     {
-        const auto removed = std::unordered_set<fr::Entity>(mPendingRemovals.begin(), mPendingRemovals.end());
-
-        std::vector<Particle> settled;
-        mSettledOctree.CopyTo(settled);
-
-        mSettledOctree.Clear();
-
-        for (const auto& particle : settled)
-            mSettledOctree.Add(particle);
+        std::ranges::sort(mPendingRemovals);
+        mSettledOctree.Compact();
 
         for (const auto& particle : mPendingInserts)
         {
-            if (!removed.contains(particle.entity))
+            if (!std::ranges::binary_search(mPendingRemovals, particle.entity))
                 mSettledOctree.Add(particle);
         }
 
