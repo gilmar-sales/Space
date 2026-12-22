@@ -21,11 +21,13 @@ class RenderSystem final : public fr::System
     void BeginFrame();
     void SubmitScene();
     void SubmitHealthBars();
+    void DrawPerformance();
     void EndFrame();
 
     friend class SpaceApp;
 
     std::optional<fr::Entity> mPlayer;
+    fra::PerformanceWindow*   mPerformance {}; // owned by SpaceApp
 
     std::vector<Particle> mRenderables;
     std::uint32_t         mInstanceReserve { 30'000 };

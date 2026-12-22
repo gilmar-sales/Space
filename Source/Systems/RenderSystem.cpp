@@ -61,6 +61,7 @@ void RenderSystem::PostUpdate(float dt)
     BeginFrame();
     SubmitScene();
     SubmitHealthBars();
+    DrawPerformance();
     EndFrame();
 }
 
@@ -192,6 +193,15 @@ void RenderSystem::SubmitHealthBars()
             });
     }
     mRegistry->EndTrace();
+}
+
+void RenderSystem::DrawPerformance()
+{
+    // The UiContext keeps the font SpaceApp set for the menu.
+    auto& ui = mRenderer->GetUiContext();
+    ui.Begin(mWindow->GetDeltaTime(), { mWindow->GetWidth(), mWindow->GetHeight() });
+    mPerformance->Draw(ui, *mRenderer, mWindow->GetDeltaTime() * 1000.f);
+    ui.End();
 }
 
 void RenderSystem::EndFrame()

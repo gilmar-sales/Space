@@ -33,6 +33,7 @@ void SpaceApp::StartMatch()
     sp->GetService<OctreeSystem>()->Rebuild();
     auto render = sp->GetService<RenderSystem>();
     render->mPlayer = player;
+    render->mPerformance = &mPerformance;
     render->mEnabled = true;
     sp->GetService<InputSystem>()->mPlaying = true;
     sp->GetService<PlayerControlSystem>()->SetPlayer(player);
@@ -198,6 +199,7 @@ void SpaceApp::DrawMenu()
         draw.Text({ x, y + 688, 640, 40 }, "Preparando a partida...", mFont, 28, cyan);
     }
     ui.PopStyleVar(2);
+    mPerformance.Draw(ui, *mRenderer, mWindow->GetDeltaTime() * 1000.f);
     ui.End();
     mRenderer->EndFrame();
 

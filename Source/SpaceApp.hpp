@@ -26,6 +26,7 @@ class SpaceApp final : public fra::AbstractApplication
 
     MatchSettings mSettings;
     fra::FontAtlas mFont;
+    fra::PerformanceWindow mPerformance;
     float mMenuYaw = 0.f;
     bool mPlaying = false;
     bool mReturnRequested = false;
